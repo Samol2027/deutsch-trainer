@@ -1,0 +1,17 @@
+{
+  "name": "Deutsch Trainer",
+  "short_name": "Deutsch Trainer",
+  "description": "Interaktív német szótanuló alkalmazás – névelő, vonzat és kiejtés gyakorlással.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0d13",
+  "theme_color": "#203751",
+  "lang": "hu",
+  "icons": [
+    { "src": "icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
