@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Deutsch Trainer</title>
+<style>
+:root{
+  --bg:#0f1117; --panel:#171a23; --panel2:#1f2330; --border:#2a2f3d;
+  --text:#eef0f5; --muted:#9aa1b4; --accent:#6c8cff; --accent2:#9b6cff;
+  --der:#4ea1ff; --die:#ff6b81; --das:#52d98a;
+  --ok:#3ddc84; --bad:#ff5c6c; --warn:#ffb648;
+  --radius:16px; --shadow:0 8px 24px rgba(0,0,0,.35);
+  font-size:16px;
+}
+*{box-sizing:border-box;}
+body{margin:0;background:radial-gradient(circle at top,#1a1e2b,#0b0d13 60%);color:var(--text);
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;min-height:100vh;padding-bottom:70px;}
+#app{max-width:720px;margin:0 auto;padding:12px 14px 24px;}
+h1,h2,h3{margin:.2em 0;}
+h1{font-size:1.25rem;}
+.muted{color:var(--muted);}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:14px;box-shadow:var(--shadow);}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;}
+.col{display:flex;flex-direction:column;gap:8px;}
+.grow{flex:1;}
+button{font:inherit;cursor:pointer;border:none;border-radius:12px;padding:10px 16px;background:var(--panel2);color:var(--text);transition:.15s;border:1px solid var(--border);}
+button:hover{filter:brightness(1.15);}
+button:active{transform:scale(.97);}
+button.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;font-weight:600;}
+button.ghost{background:transparent;}
+button.danger{background:#3a1620;color:var(--bad);border-color:#5a2230;}
+button.sm{padding:6px 10px;font-size:.85rem;border-radius:9px;}
+button:disabled{opacity:.4;cursor:not-allowed;}
+input[type=text],input[type=number],textarea,select{
+  font:inherit;background:#11131b;color:var(--text);border:1px solid var(--border);
+  border-radius:10px;padding:10px 12px;width:100%;
+}
+textarea{resize:vertical;min-height:60px;}
+label{font-size:.8rem;color:var(--muted);display:block;margin-bottom:3px;}
+.field{margin-bottom:10px;}
+.badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.3px;}
+.b-der{background:rgba(78,161,255,.18);color:var(--der);}
+.b-die{background:rgba(255,107,129,.18);color:var(--die);}
+.b-das{background:rgba(82,217,138,.18);color:var(--das);}
+.b-cat{background:rgba(255,255,255,.08);color:var(--muted);}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#12141c;border-top:1px solid var(--border);
+  display:flex;max-width:720px;margin:0 auto;z-index:50;}
+nav.tabs button{flex:1;background:none;border:none;border-radius:0;padding:10px 4px;color:var(--muted);font-size:.72rem;}
+nav.tabs button.active{color:var(--accent);font-weight:700;}
+nav.tabs .ico{font-size:1.25rem;display:block;}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-top:4px;}
+.list-item{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-bottom:1px solid var(--border);gap:8px;}
+.list-item:last-child{border-bottom:none;}
+.wordterm{font-weight:700;}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--border);font-size:.78rem;cursor:pointer;}
+.pill.active{background:var(--accent);color:#fff;border-color:transparent;}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
+.center{text-align:center;}
+.big{font-size:1.7rem;font-weight:700;margin:10px 0;}
+.small{font-size:.85rem;}
+.progress-bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;}
+.progress-bar>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));}
+.toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#20242f;border:1px solid var(--border);
+  padding:10px 18px;border-radius:12px;z-index:200;box-shadow:var(--shadow);font-size:.9rem;max-width:90%;}
+.toast.ok{border-color:var(--ok);color:var(--ok);}
+.toast.bad{border-color:var(--bad);color:var(--bad);}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:300;padding:14px;}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:20px;max-width:480px;width:100%;max-height:85vh;overflow:auto;}
+.flashword{font-size:2rem;font-weight:800;text-align:center;margin:18px 0 6px;}
+.flashmeta{text-align:center;color:var(--muted);margin-bottom:10px;}
+.optbtn{display:block;width:100%;text-align:left;margin-bottom:8px;padding:12px 14px;}
+.optbtn.correct{background:rgba(61,220,132,.2);border-color:var(--ok);}
+.optbtn.wrong{background:rgba(255,92,108,.2);border-color:var(--bad);}
+.spk{width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:1.2rem;padding:0;}
+.mic{width:60px;height:60px;border-radius:50%;font-size:1.4rem;display:inline-flex;align-items:center;justify-content:center;padding:0;}
+.mic.live{animation:pulse 1s infinite;background:var(--bad);border-color:var(--bad);}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,92,108,.5);}70%{box-shadow:0 0 0 14px rgba(255,92,108,0);}100%{box-shadow:0 0 0 0 rgba(255,92,108,0);}}
+.hint{background:rgba(155,108,255,.12);border:1px dashed var(--accent2);padding:8px 12px;border-radius:10px;font-size:.82rem;margin-top:6px;}
+.statrow{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:.85rem;}
+.statrow:last-child{border:none;}
+a.link{color:var(--accent);}
+.switch{position:relative;display:inline-block;width:42px;height:24px;flex-shrink:0;}
+.switch input{opacity:0;width:0;height:0;}
+.slider{position:absolute;inset:0;background:var(--panel2);border-radius:99px;transition:.2s;border:1px solid var(--border);}
+.slider:before{content:"";position:absolute;width:18px;height:18px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.2s;}
+input:checked+.slider{background:var(--accent);}
+input:checked+.slider:before{transform:translateX(18px);}
+.empty{text-align:center;color:var(--muted);padding:30px 10px;}
+::placeholder{color:#5c6276;}
+.flex-between{display:flex;justify-content:space-between;align-items:center;}
+.tag{font-size:.7rem;padding:1px 7px;border-radius:7px;background:var(--panel2);color:var(--muted);}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <h1>🇩🇪 Deutsch Trainer</h1>
+    <button class="ghost sm" id="helpBtn">ℹ️ Infó</button>
+  </div>
+  <div id="view"></div>
+</div>
+<nav class="tabs">
+  <button data-tab="home"><span class="ico">🏠</span>Kezdőlap</button>
+  <button data-tab="words"><span class="ico">📚</span>Szavak</button>
+  <button data-tab="study"><span class="ico">🎯</span>Gyakorlás</button>
+  <button data-tab="stats"><span class="ico">📊</span>Statisztika</button>
+</nav>
+
+<script>
+/* ============================================================
+   ADATMODELL
+   collection "words": egy dokumentum = egy szókártya
+   {
+     id, type: "noun"|"verb"|"other",
+     term, meaning, example, category, createdAt,
+     artikel: "der"|"die"|"das"|null, plural: string|null,
+     rektionPrep: string|null, rektionCase: "Akkusativ"|"Dativ"|"Genitiv"|null,
+     separable:bool, separablePrefix:string|null,
+     perfekt:string|null, aux:"haben"|"sein"|null,
+     mnemonic:string|null, consecWrong:number,
+     srs:{due,interval,ease,reps,lapses},
+     modeStats:{meaning:{c,w}, artikel:{c,w}, plural:{c,w}, rektion:{c,w}, sentence:{c,w}, speaking:{c,w}, minimal:{c,w}}
+   }
+   collection "meta": doc "state" -> {streak,lastDate,totalReviews,todayDate,todayCount,dailyGoal,voiceSettings}
+   ============================================================ */
+
+const CASES=["Akkusativ","Dativ","Genitiv"];
+const PREPS=["an","auf","bei","durch","für","gegen","in","mit","nach","ohne","über","um","unter","von","vor","zu","zwischen"];
+
+const S={
+  words:[], meta:null, db:null, sample:null, tts:null, user:null,
+  speechOk:false, view:"home", filterCat:"all", filterType:"all", search:"",
+  session:null, editing:null,
+  voice:{ meaning:false, artikel:false, plural:false, rektion:false, sentence:false, speaking:true, onlyVoice:false }
+};
+
+function uid(){return (crypto.randomUUID?crypto.randomUUID():'id'+Date.now()+Math.random().toString(16).slice(2));}
+function todayStr(){return new Date().toISOString().slice(0,10);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function toast(msg,kind){
+  const t=document.createElement('div');t.className='toast'+(kind?(' '+kind):'');t.textContent=msg;
+  document.body.appendChild(t);setTimeout(()=>t.remove(),2600);
+}
+function blankWord(){
+  return {id:uid(),type:"noun",term:"",meaning:"",example:"",category:"Általános",createdAt:Date.now(),
+    artikel:null,plural:null,rektionPrep:null,rektionCase:null,separable:false,separablePrefix:null,
+    perfekt:null,aux:null,mnemonic:null,consecWrong:0,
+    srs:{due:Date.now(),interval:0,ease:2.3,reps:0,lapses:0},
+    modeStats:{meaning:{c:0,w:0},artikel:{c:0,w:0},plural:{c:0,w:0},rektion:{c:0,w:0},sentence:{c:0,w:0},speaking:{c:0,w:0},minimal:{c:0,w:0}}};
+}
+function defaultMeta(){return {streak:0,lastDate:null,totalReviews:0,todayDate:todayStr(),todayCount:0,dailyGoal:15};}
+
+/* ---------- Névelő-minta felismerés (heurisztika) ---------- */
+function guessArtikel(term){
+  if(!term) return null;
+  const t=term.trim();
+  const low=t.toLowerCase();
+  if(/(ung|heit|keit|schaft|tion|sion|ik|ur|enz|anz|ei|in)$/.test(low)) return "die";
+  if(/(chen|lein|ment|um|tum|o)$/.test(low)) return "das";
+  const seasons=["frühling","sommer","herbst","winter"];
+  const months=["januar","februar","märz","april","mai","juni","juli","august","september","oktober","november","dezember"];
+  const days=["montag","dienstag","mittwoch","donnerstag","freitag","samstag","sonntag"];
+  if(seasons.includes(low)||months.includes(low)||days.includes(low)) return "der";
+  if(/(er|ig|ling|ismus)$/.test(low)) return "der";
+  return null;
+}
+function artikelHint(term){
+  const g=guessArtikel(term);
+  if(!g) return "";
+  const rule = /(ung|heit|keit|schaft|tion|sion|ik|ur|enz|anz|ei|in)$/.test(term.toLowerCase())?"-ung/-heit/-keit/-schaft/-tion/-ik stb. végű szavak → die"
+    : /(chen|lein|ment|um|tum)$/.test(term.toLowerCase())?"-chen/-lein/-ment/-um/-tum végű szavak → das"
+    : "évszak / hónap / nap → der (vagy -er/-ig/-ling végződés)";
+  return `💡 Tipp: ${rule}. Javasolt névelő: <b>${g}</b>`;
+}
+
+/* ================= DB réteg ================= */
+async function initCapabilities(){
+  try{ S.db = await claude.use("db"); }catch(e){ S.db=null; }
+  try{ S.sample = await claude.use("sample"); }catch(e){ S.sample=null; }
+  try{ S.tts = await claude.use("tts"); }catch(e){ S.tts=null; }
+  if(S.db){
+    try{
+      const col=S.db.collection("words");
+      col.onSnapshot(snap=>{
+        S.words = snap.docs.map(d=>({id:d.id,...d.data()}));
+        if(S.view==="words"||S.view==="study"||S.view==="stats"||S.view==="home") render();
+      });
+    }catch(e){ console.warn("words onSnapshot failed",e); }
+    try{
+      const doc = await S.db.doc("meta/state").get();
+      S.meta = doc && doc.exists ? doc.data() : defaultMeta();
+      if(!doc || !doc.exists){ await S.db.doc("meta/state").set(S.meta); }
+    }catch(e){ S.meta=defaultMeta(); }
+  } else {
+    S.meta = defaultMeta();
+    toast("Nincs felhőbeli mentés ebben a nézetben – a szavak csak ebben a munkamenetben maradnak meg.","warn");
+  }
+  render();
+}
+async function saveWord(w){
+  if(S.db){
+    try{ await S.db.doc("words/"+w.id).set(w); return; }catch(e){ console.warn(e); }
+  }
+  const idx=S.words.findIndex(x=>x.id===w.id);
+  if(idx>=0) S.words[idx]=w; else S.words.push(w);
+}
+async function deleteWordDoc(id){
+  if(S.db){ try{ await S.db.doc("words/"+id).delete(); }catch(e){console.warn(e);} }
+  S.words = S.words.filter(x=>x.id!==id);
+}
+async function saveMeta(){
+  if(S.db){ try{ await S.db.doc("meta/state").set(S.meta); }catch(e){console.warn(e);} }
+}
+function bumpDaily(){
+  const t=todayStr();
+  if(S.meta.todayDate!==t){ S.meta.todayDate=t; S.meta.todayCount=0; }
+  S.meta.todayCount++;
+  S.meta.totalReviews=(S.meta.totalReviews||0)+1;
+  if(S.meta.lastDate!==t){
+    const y=new Date(Date.now()-86400000).toISOString().slice(0,10);
+    S.meta.streak = (S.meta.lastDate===y)? (S.meta.streak||0)+1 : 1;
+    S.meta.lastDate=t;
+  }
+  saveMeta();
+}
+
+/* ================= SRS (egyszerűsített SM-2) ================= */
+function srsAnswer(w, correct){
+  w.srs = w.srs || {due:Date.now(),interval:0,ease:2.3,reps:0,lapses:0};
+  if(correct){
+    w.consecWrong=0;
+    w.srs.reps=(w.srs.reps||0)+1;
+    if(w.srs.reps===1) w.srs.interval=1;
+    else if(w.srs.reps===2) w.srs.interval=3;
+    else w.srs.interval=Math.max(1,Math.round(w.srs.interval*w.srs.ease));
+    w.srs.ease=Math.min(3.0,(w.srs.ease||2.3)+0.05);
+    w.srs.due=Date.now()+w.srs.interval*86400000;
+  } else {
+    w.consecWrong=(w.consecWrong||0)+1;
+    w.srs.lapses=(w.srs.lapses||0)+1;
+    w.srs.reps=0; w.srs.interval=0;
+    w.srs.ease=Math.max(1.3,(w.srs.ease||2.3)-0.2);
+    w.srs.due=Date.now()+10*60*1000;
+  }
+}
+function recordMode(w,mode,correct){
+  w.modeStats=w.modeStats||{};
+  w.modeStats[mode]=w.modeStats[mode]||{c:0,w:0};
+  if(correct) w.modeStats[mode].c++; else w.modeStats[mode].w++;
+  srsAnswer(w,correct);
+  bumpDaily();
+}
+function isLeech(w){ return (w.consecWrong||0)>=3; }
+
+/* ================= TTS / beszédfelismerés ================= */
+async function speak(text){
+  if(!text) return;
+  if(S.tts){
+    try{ await S.tts.speak(text,{language:"de-DE"}); return; }catch(e){ /* fallback */ }
+  }
+  if(window.speechSynthesis){
+    try{
+      const u=new SpeechSynthesisUtterance(text); u.lang="de-DE";
+      window.speechSynthesis.speak(u);
+    }catch(e){}
+  }
+}
+function getRecognizer(){
+  const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!Ctor) return null;
+  const r = new Ctor();
+  r.lang="de-DE"; r.interimResults=false; r.maxAlternatives=1;
+  return r;
+}
+function listenOnce(onResult,onError){
+  const r=getRecognizer();
+  if(!r){ onError && onError("unsupported"); return null; }
+  r.onresult=(e)=>{ onResult(e.results[0][0].transcript); };
+  r.onerror=(e)=>{ onError && onError(e.error); };
+  try{ r.start(); }catch(e){ onError && onError("start-failed"); }
+  return r;
+}
+function normalize(s){
+  return (s||"").toLowerCase().trim().replace(/[.!?,;:]+$/g,'').replace(/ß/g,'ss').replace(/\s+/g,' ');
+}
+function fuzzyEq(a,b){
+  a=normalize(a); b=normalize(b);
+  if(a===b) return true;
+  // accept answer with/without leading article
+  const stripArt = s=>s.replace(/^(der|die|das)\s+/,'');
+  return stripArt(a)===stripArt(b);
+}
+
+/* ================= AI segítség (sample) ================= */
+async function aiAssist(type, term){
+  if(!S.sample){ toast("Az AI-asszisztens itt nem elérhető — töltsd ki kézzel.","warn"); return null; }
+  let instruction;
+  if(type==="noun"){
+    instruction = `Egy német nyelvtanuló alkalmazáshoz adj meg egy főnevet szigorúan JSON formátumban, más szöveg nélkül:
+{"artikel":"der|die|das","plural":"...","meaning_hu":"magyar jelentés","example":"egy természetes német példamondat a szóval"}
+A főnév: "${term}". A plural mezőbe csak a többes szám alakot írd (névelő nélkül, pl. "Tische").`;
+  } else if(type==="verb"){
+    instruction = `Egy német nyelvtanuló alkalmazáshoz adj meg egy igét szigorúan JSON formátumban, más szöveg nélkül:
+{"meaning_hu":"magyar jelentés","rektionPrep":"elöljárószó vagy null ha nincs","rektionCase":"Akkusativ|Dativ|Genitiv vagy null","separable":true|false,"separablePrefix":"igekötő vagy null","perfekt":"Partizip II alak","aux":"haben|sein","example":"egy természetes német példamondat a vonzattal"}
+Az ige: "${term}".`;
+  } else {
+    instruction = `Adj meg egy német szóhoz szigorúan JSON-t, más szöveg nélkül: {"meaning_hu":"magyar jelentés","example":"egy természetes német példamondat"}. A szó: "${term}".`;
+  }
+  try{
+    const result = await S.sample.json(instruction, {modelTier:"default"});
+    return result;
+  }catch(e){
+    toast("Az AI-javaslat nem sikerült: "+(e&&e.code?e.code:"ismeretlen hiba"),"bad");
+    return null;
+  }
+}
+async function aiCheckSentence(word, sentence){
+  if(!S.sample) return {ok:null,feedback:"Az AI-ellenőrzés itt nem elérhető."};
+  const reqCase = word.rektionCase ? `A mondatban kötelező a(z) "${word.term}" ige vonzatát helyesen használni: ${word.rektionPrep?word.rektionPrep+" + ":""}${word.rektionCase}.` : "";
+  const instruction = `Egy német nyelvtanuló ezt a mondatot írta a(z) "${word.term}" szóval (jelentése: ${word.meaning}). ${reqCase}
+Ellenőrizd nyelvtanilag és a szóhasználat helyességét. Válaszolj szigorúan JSON-ban, más szöveg nélkül:
+{"correct":true|false,"feedback_hu":"rövid, barátságos magyar visszajelzés (max 2 mondat)","corrected":"a javított német mondat, ha szükséges, különben ugyanaz"}
+A mondat: "${sentence}"`;
+  try{
+    return await S.sample.json(instruction,{modelTier:"default"});
+  }catch(e){
+    return {ok:null,feedback_hu:"Az AI-ellenőrzés nem sikerült."};
+  }
+}
+
+/* ================= Render / routing ================= */
+function el(sel){return document.querySelector(sel);}
+function render(){
+  document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===S.view));
+  const v = el('#view');
+  if(S.view==="home") v.innerHTML = viewHome();
+  else if(S.view==="words") v.innerHTML = viewWords();
+  else if(S.view==="study") v.innerHTML = S.session ? viewSession() : viewStudyHome();
+  else if(S.view==="stats") v.innerHTML = viewStats();
+  bindViewEvents();
+}
+document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{S.view=b.dataset.tab; S.session=null; render();}));
+el('#helpBtn').addEventListener('click',showHelp);
+
+function showHelp(){
+  const bg=document.createElement('div'); bg.className='modal-bg';
+  bg.innerHTML=`<div class="modal">
+    <h2>ℹ️ Infó / adatmodell</h2>
+    <p class="small muted">Minden szókártya tárolja: szófaj, alapalak, névelő+többes szám (főnévnél), vonzat/elváló igekötő/Perfekt+segédige (igénél), magyar jelentés, példamondat, kategória, saját mnemonika és a tanulási haladást (ismétlési időköz, hibastatisztika feladattípusonként).</p>
+    <p class="small muted">A gyakorlás 7 módot kínál: klasszikus kártya, névelő-kvíz, többes szám gyakorló, vonzat-gyakorló, mondatalkotó (AI-ellenőrzéssel), minimálpár és kombinált teszt. Minden feladat végezhető gépeléssel vagy mikrofonnal (Web Speech API).</p>
+    <div class="row" style="justify-content:flex-end"><button class="primary" id="closeHelp">Rendben</button></div>
+  </div>`;
+  document.body.appendChild(bg);
+  bg.querySelector('#closeHelp').onclick=()=>bg.remove();
+  bg.addEventListener('click',e=>{if(e.target===bg)bg.remove();});
+}
+
+/* ---------- HOME ---------- */
+function viewHome(){
+  const due = S.words.filter(w=>(w.srs?.due||0)<=Date.now()).length;
+  const goal=S.meta?.dailyGoal||15, today=S.meta?.todayCount||0;
+  const pct=Math.min(100,Math.round(100*today/goal));
+  return `
+  <div class="card">
+    <div class="flex-between"><h2 style="margin:0">🔥 ${S.meta?.streak||0} napos sorozat</h2><span class="muted small">${S.words.length} szó</span></div>
+    <div style="margin-top:10px" class="small muted">Mai cél: ${today} / ${goal} ismétlés</div>
+    <div class="progress-bar" style="margin-top:6px"><div style="width:${pct}%"></div></div>
+  </div>
+  <div class="card">
+    <h3>Ma esedékes: ${due} szó</h3>
+    <p class="muted small">${due? "Kezdj egy gyakorlást az esedékes szavak átismétléséhez." : "Nincs esedékes ismétlés — adhatsz hozzá új szavakat, vagy gyakorolhatsz szabadon."}</p>
+    <button class="primary" id="goStudy">🎯 Gyakorlás indítása</button>
+  </div>
+  <div class="card">
+    <h3>Gyors hozzáadás</h3>
+    <button id="goAdd">➕ Új szó felvétele</button>
+  </div>
+  ${S.words.length===0?`<div class="empty">Még nincs egy szavad sem.<br>Kattints a „Szavak” fülre az első hozzáadásához!</div>`:''}
+  `;
+}
+
+/* ---------- WORDS ---------- */
+function viewWords(){
+  const cats=["all",...new Set(S.words.map(w=>w.category||"Általános"))];
+  let list=S.words.filter(w=>{
+    if(S.filterCat!=="all" && (w.category||"Általános")!==S.filterCat) return false;
+    if(S.filterType!=="all" && w.type!==S.filterType) return false;
+    if(S.search && !(w.term+' '+w.meaning).toLowerCase().includes(S.search.toLowerCase())) return false;
+    return true;
+  }).sort((a,b)=>b.createdAt-a.createdAt);
+
+  return `
+  <div class="card">
+    <div class="row" style="margin-bottom:8px">
+      <input type="text" id="searchBox" placeholder="Keresés..." value="${esc(S.search)}" class="grow">
+      <button class="primary" id="addWordBtn">➕ Új szó</button>
+    </div>
+    <div class="row" style="margin-bottom:6px">
+      ${["all","noun","verb","other"].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":t==="noun"?"Főnév":t==="verb"?"Ige":"Egyéb"}</span>`).join('')}
+    </div>
+    <div class="row">
+      ${cats.map(c=>`<span class="pill ${S.filterCat===c?'active':''}" data-fc="${esc(c)}">${c==="all"?"Minden kategória":esc(c)}</span>`).join('')}
+    </div>
+  </div>
+  <div class="card">
+    ${list.length? list.map(w=>wordRow(w)).join('') : `<div class="empty">Nincs találat.</div>`}
+  </div>`;
+}
+function wordRow(w){
+  const badge = w.type==="noun" && w.artikel ? `<span class="badge b-${w.artikel}">${w.artikel}</span>` : (w.type==="verb"?`<span class="badge b-cat">Ige</span>`:`<span class="badge b-cat">Egyéb</span>`);
+  const sub = w.type==="noun" ? `${w.plural?('Tbsz: '+esc(w.plural)):''}` :
+              w.type==="verb" ? `${w.rektionPrep?esc(w.rektionPrep)+' + ':''}${w.rektionCase||''}${w.separable?' · elváló':''}` : '';
+  return `<div class="list-item">
+    <div>
+      <div>${badge} <span class="wordterm">${esc(w.term)}</span> ${isLeech(w)?'<span class="tag" style="color:var(--bad)">nehéz szó</span>':''}</div>
+      <div class="muted small">${esc(w.meaning)} ${sub?('· '+sub):''}</div>
+    </div>
+    <div class="row">
+      <button class="sm spk-btn" data-say="${esc(w.artikel?w.artikel+' '+w.term:w.term)}">🔊</button>
+      <button class="sm" data-edit="${w.id}">✏️</button>
+      <button class="sm danger" data-del="${w.id}">🗑️</button>
+    </div>
+  </div>`;
+}
+function openWordForm(word){
+  S.editing = word || blankWord();
+  const w=S.editing;
+  const bg=document.createElement('div'); bg.className='modal-bg'; bg.id='wordModal';
+  bg.innerHTML = wordFormHtml(w);
+  document.body.appendChild(bg);
+  bindWordForm(bg,w);
+}
+function wordFormHtml(w){
+  return `<div class="modal">
+    <h2>${w.term?'Szó szerkesztése':'Új szó'}</h2>
+    <div class="field">
+      <label>Szófaj</label>
+      <select id="f_type">
+        <option value="noun" ${w.type==='noun'?'selected':''}>Főnév</option>
+        <option value="verb" ${w.type==='verb'?'selected':''}>Ige</option>
+        <option value="other" ${w.type==='other'?'selected':''}>Melléknév / egyéb</option>
+      </select>
+    </div>
+    <div class="field"><label>Szó (alapalak)</label>
+      <div class="row"><input type="text" id="f_term" class="grow" value="${esc(w.term)}" placeholder="pl. Tisch / helfen / schön">
+      <button class="sm" id="f_ai">✨ AI javaslat</button></div>
+      <div id="f_hint"></div>
+    </div>
+    <div id="f_typefields"></div>
+    <div class="field"><label>Magyar jelentés</label><input type="text" id="f_meaning" value="${esc(w.meaning)}"></div>
+    <div class="field"><label>Példamondat</label><textarea id="f_example">${esc(w.example)}</textarea></div>
+    <div class="field"><label>Kategória / lista</label><input type="text" id="f_category" value="${esc(w.category||'Általános')}"></div>
+    ${w.mnemonic?`<div class="field"><label>Saját mnemonika</label><textarea id="f_mnemonic">${esc(w.mnemonic)}</textarea></div>`:''}
+    <div class="row" style="justify-content:flex-end;margin-top:12px">
+      <button class="ghost" id="f_cancel">Mégsem</button>
+      <button class="primary" id="f_save">Mentés</button>
+    </div>
+  </div>`;
+}
+function typeFieldsHtml(w){
+  if(w.type==="noun"){
+    return `
+    <div class="grid2">
+      <div class="field"><label>Névelő</label>
+        <select id="f_artikel">
+          <option value="" ${!w.artikel?'selected':''}>—</option>
+          <option value="der" ${w.artikel==='der'?'selected':''}>der</option>
+          <option value="die" ${w.artikel==='die'?'selected':''}>die</option>
+          <option value="das" ${w.artikel==='das'?'selected':''}>das</option>
+        </select>
+      </div>
+      <div class="field"><label>Többes szám</label><input type="text" id="f_plural" value="${esc(w.plural)}" placeholder="pl. Tische"></div>
+    </div>`;
+  }
+  if(w.type==="verb"){
+    return `
+    <div class="grid2">
+      <div class="field"><label>Elöljárószó (ha van)</label><input type="text" id="f_prep" value="${esc(w.rektionPrep)}" placeholder="pl. auf"></div>
+      <div class="field"><label>Eset</label>
+        <select id="f_case">
+          <option value="" ${!w.rektionCase?'selected':''}>—</option>
+          ${CASES.map(c=>`<option value="${c}" ${w.rektionCase===c?'selected':''}>${c}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Elváló igekötős?</label>
+        <select id="f_sep">
+          <option value="0" ${!w.separable?'selected':''}>Nem</option>
+          <option value="1" ${w.separable?'selected':''}>Igen</option>
+        </select>
+      </div>
+      <div class="field"><label>Igekötő</label><input type="text" id="f_sepfix" value="${esc(w.separablePrefix)}" placeholder="pl. an"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Perfekt alak (Partizip II)</label><input type="text" id="f_perfekt" value="${esc(w.perfekt)}" placeholder="pl. geholfen"></div>
+      <div class="field"><label>Segédige</label>
+        <select id="f_aux">
+          <option value="" ${!w.aux?'selected':''}>—</option>
+          <option value="haben" ${w.aux==='haben'?'selected':''}>haben</option>
+          <option value="sein" ${w.aux==='sein'?'selected':''}>sein</option>
+        </select>
+      </div>
+    </div>`;
+  }
+  return '';
+}
+function bindWordForm(bg,w){
+  const refreshTypeFields=()=>{ bg.querySelector('#f_typefields').innerHTML = typeFieldsHtml(w); bindTypeFieldEvents(bg,w); };
+  bg.querySelector('#f_type').addEventListener('change',e=>{ w.type=e.target.value; refreshTypeFields(); });
+  refreshTypeFields();
+  const updateHint=()=>{
+    const term=bg.querySelector('#f_term').value;
+    bg.querySelector('#f_hint').innerHTML = (w.type==="noun" && term) ? `<div class="hint">${artikelHint(term)}</div>` : '';
+  };
+  bg.querySelector('#f_term').addEventListener('input',updateHint);
+  updateHint();
+  bg.querySelector('#f_cancel').onclick=()=>bg.remove();
+  bg.querySelector('#f_ai').onclick=async ()=>{
+    const term=bg.querySelector('#f_term').value.trim();
+    if(!term){ toast("Először írd be a szót.","warn"); return; }
+    const btn=bg.querySelector('#f_ai'); btn.disabled=true; btn.textContent="⏳ Kérdezem az AI-t...";
+    const res = await aiAssist(w.type, term);
+    btn.disabled=false; btn.textContent="✨ AI javaslat";
+    if(!res) return;
+    if(w.type==="noun"){
+      if(res.artikel) bg.querySelector('#f_artikel').value=res.artikel;
+      if(res.plural) bg.querySelector('#f_plural').value=res.plural;
+    } else if(w.type==="verb"){
+      if(res.rektionPrep) bg.querySelector('#f_prep').value=res.rektionPrep;
+      if(res.rektionCase) bg.querySelector('#f_case').value=res.rektionCase;
+      if(typeof res.separable==='boolean') bg.querySelector('#f_sep').value=res.separable?"1":"0";
+      if(res.separablePrefix) bg.querySelector('#f_sepfix').value=res.separablePrefix;
+      if(res.perfekt) bg.querySelector('#f_perfekt').value=res.perfekt;
+      if(res.aux) bg.querySelector('#f_aux').value=res.aux;
+    }
+    if(res.meaning_hu && !bg.querySelector('#f_meaning').value) bg.querySelector('#f_meaning').value=res.meaning_hu;
+    if(res.example && !bg.querySelector('#f_example').value) bg.querySelector('#f_example').value=res.example;
+    toast("AI javaslat betöltve — ellenőrizd és módosítsd, ha kell!","ok");
+  };
+  bg.querySelector('#f_save').onclick=async ()=>{
+    w.term=bg.querySelector('#f_term').value.trim();
+    w.meaning=bg.querySelector('#f_meaning').value.trim();
+    w.example=bg.querySelector('#f_example').value.trim();
+    w.category=bg.querySelector('#f_category').value.trim()||"Általános";
+    if(bg.querySelector('#f_mnemonic')) w.mnemonic=bg.querySelector('#f_mnemonic').value.trim();
+    if(w.type==="noun"){
+      w.artikel=bg.querySelector('#f_artikel').value||null;
+      w.plural=bg.querySelector('#f_plural').value.trim()||null;
+    } else if(w.type==="verb"){
+      w.rektionPrep=bg.querySelector('#f_prep').value.trim()||null;
+      w.rektionCase=bg.querySelector('#f_case').value||null;
+      w.separable=bg.querySelector('#f_sep').value==="1";
+      w.separablePrefix=bg.querySelector('#f_sepfix').value.trim()||null;
+      w.perfekt=bg.querySelector('#f_perfekt').value.trim()||null;
+      w.aux=bg.querySelector('#f_aux').value||null;
+    }
+    if(!w.term){ toast("A szó mező kötelező.","bad"); return; }
+    await saveWord(w);
+    if(!S.db){ render(); }
+    bg.remove();
+    toast("Szó elmentve!","ok");
+  };
+}
+function bindTypeFieldEvents(){}
+
+function bindViewEvents(){
+  const v=el('#view');
+  v.querySelectorAll('.spk-btn').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.say)));
+  if(S.view==="home"){
+    el('#goStudy')?.addEventListener('click',()=>{S.view='study';render();});
+    el('#goAdd')?.addEventListener('click',()=>{S.view='words';render();setTimeout(()=>openWordForm(),50);});
+  }
+  if(S.view==="words"){
+    el('#addWordBtn')?.addEventListener('click',()=>openWordForm());
+    el('#searchBox')?.addEventListener('input',e=>{S.search=e.target.value;render();});
+    v.querySelectorAll('[data-fc]').forEach(p=>p.addEventListener('click',()=>{S.filterCat=p.dataset.fc;render();}));
+    v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;render();}));
+    v.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{
+      const w=S.words.find(x=>x.id===b.dataset.edit); openWordForm(w);
+    }));
+    v.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',async ()=>{
+      if(confirm("Biztosan törlöd ezt a szót?")){ await deleteWordDoc(b.dataset.del); render(); toast("Törölve.","ok"); }
+    }));
+  }
+  if(S.view==="study" && !S.session){
+    el('#startSession')?.addEventListener('click',startSession);
+    v.querySelectorAll('[data-mode]').forEach(p=>p.addEventListener('click',()=>{S.studyMode=p.dataset.mode; render();}));
+    v.querySelectorAll('.vtoggle').forEach(t=>t.addEventListener('change',e=>{
+      S.voice[t.dataset.k]=e.target.checked; render();
+    }));
+  }
+  if(S.view==="study" && S.session){ bindSessionEvents(); }
+}
+
+/* ---------- STUDY HOME ---------- */
+const MODES=[
+  {k:"combo",name:"Kombinált teszt",icon:"🎲",desc:"Véletlenszerűen kevert feladatok minden típusból."},
+  {k:"meaning",name:"Klasszikus kártya",icon:"🔁",desc:"Szó ↔ jelentés, spaced repetition alapon."},
+  {k:"artikel",name:"Névelő-kvíz",icon:"🎨",desc:"der/die/das — színkódolva."},
+  {k:"plural",name:"Többes szám gyakorló",icon:"➗",desc:"Gépeld be a helyes többes számot."},
+  {k:"rektion",name:"Vonzat-gyakorló",icon:"🧩",desc:"Elöljárószó + eset pótlása."},
+  {k:"sentence",name:"Mondatalkotó",icon:"✍️",desc:"Írj saját mondatot — az AI kijavítja."},
+  {k:"minimal",name:"Minimálpár gyakorlat",icon:"⚖️",desc:"Hasonló, de eltérő vonzatú igék."},
+  {k:"speaking",name:"Csak beszéd / Shadowing",icon:"🎤",desc:"Hallgasd meg, és mondd vissza mikrofonnal."}
+];
+function viewStudyHome(){
+  if(!S.studyMode) S.studyMode="combo";
+  const due=S.words.filter(w=>(w.srs?.due||0)<=Date.now());
+  return `
+  <div class="card">
+    <h2>Válassz gyakorlási módot</h2>
+    ${MODES.map(m=>`<div class="pill ${S.studyMode===m.k?'active':''}" data-mode="${m.k}" style="display:block;margin-bottom:8px;padding:10px 14px">
+      <b>${m.icon} ${m.name}</b><div class="small ${S.studyMode===m.k?'':'muted'}">${m.desc}</div></div>`).join('')}
+  </div>
+  <div class="card">
+    <h3>Beállítások feladatonként (gépelés / hang)</h3>
+    ${["meaning","artikel","plural","rektion","sentence"].map(k=>`
+      <div class="row flex-between" style="margin-bottom:6px">
+        <span class="small">${MODES.find(m=>m.k===k)?.name||k}</span>
+        <label class="switch"><input type="checkbox" class="vtoggle" data-k="${k}" ${S.voice[k]?'checked':''}><span class="slider"></span></label>
+      </div>`).join('')}
+    <div class="muted small">A kapcsoló bekapcsolt állapotban hangos választ kér gépelés helyett (ha a mikrofon elérhető).</div>
+  </div>
+  <div class="card center">
+    <div class="muted small" style="margin-bottom:8px">${S.words.length} szó összesen · ${due.length} esedékes</div>
+    <button class="primary" id="startSession" style="width:100%;padding:14px" ${S.words.length?'':'disabled'}>▶️ Gyakorlás indítása</button>
+    ${S.words.length?'':'<div class="muted small" style="margin-top:8px">Adj hozzá legalább egy szót a „Szavak” fülön!</div>'}
+  </div>`;
+}
+
+/* ---------- SESSION BUILD ---------- */
+function eligibleModesForWord(w){
+  if(w.type==="noun") return ["meaning","artikel", w.plural?"plural":null].filter(Boolean);
+  if(w.type==="verb") return ["meaning", w.rektionCase?"rektion":null, "sentence"].filter(Boolean);
+  return ["meaning"];
+}
+function buildQueue(mode,count){
+  let pool = S.words.slice();
+  if(pool.length===0) return [];
+  // prioritize due words
+  pool.sort((a,b)=>(a.srs?.due||0)-(b.srs?.due||0));
+  const queue=[];
+  const n=Math.min(count, Math.max(8,pool.length));
+  for(let i=0;i<n;i++){
+    const w = pool[i%pool.length];
+    let m = mode;
+    if(mode==="combo"){
+      const opts = eligibleModesForWord(w).concat(["meaning"]);
+      m = opts[Math.floor(Math.random()*opts.length)];
+    } else if(mode==="artikel" && w.type!=="noun"){ continue; }
+    else if(mode==="plural" && (w.type!=="noun" || !w.plural)){ continue; }
+    else if(mode==="rektion" && (w.type!=="verb" || !w.rektionCase)){ continue; }
+    else if(mode==="sentence" && w.type==="other" && !w.meaning){ continue; }
+    else if(mode==="speaking" && !w.example){ continue; }
+    queue.push({word:w, mode:m});
+  }
+  if(mode==="minimal"){
+    const verbs=S.words.filter(w=>w.type==="verb"&&w.rektionCase);
+    const pairs=[];
+    for(let i=0;i<verbs.length;i++) for(let j=i+1;j<verbs.length;j++){
+      if(verbs[i].rektionCase!==verbs[j].rektionCase){ pairs.push([verbs[i],verbs[j]]); }
+    }
+    pairs.sort(()=>Math.random()-0.5);
+    return pairs.slice(0,8).map(p=>({word:p[0],pair:p[1],mode:"minimal"}));
+  }
+  if(queue.length===0){
+    toast("Ehhez a feladathoz nincs megfelelő szó (pl. hiányzó vonzat/többes szám adat).","warn");
+  }
+  return queue.sort(()=>Math.random()-0.5);
+}
+function startSession(){
+  const mode=S.studyMode||"combo";
+  const queue = buildQueue(mode,16);
+  if(queue.length===0) return;
+  S.session={mode,queue,idx:0,correct:0,wrong:0,answered:false};
+  render();
+}
+function endSession(){
+  const s=S.session;
+  toast(`Kész! ${s.correct} helyes, ${s.wrong} hibás válasz.`, s.wrong<=s.correct?"ok":"bad");
+  S.session=null; render();
+}
+
+/* ---------- SESSION VIEW ---------- */
+function viewSession(){
+  const s=S.session;
+  if(s.idx>=s.queue.length){ endSession(); return `<div class="empty">Munkamenet lezárva.</div>`; }
+  const item=s.queue[s.idx];
+  const pct=Math.round(100*s.idx/s.queue.length);
+  let body="";
+  if(item.mode==="meaning") body=taskMeaning(item.word);
+  else if(item.mode==="artikel") body=taskArtikel(item.word);
+  else if(item.mode==="plural") body=taskPlural(item.word);
+  else if(item.mode==="rektion") body=taskRektion(item.word);
+  else if(item.mode==="sentence") body=taskSentence(item.word);
+  else if(item.mode==="minimal") body=taskMinimal(item.word,item.pair);
+  else if(item.mode==="speaking") body=taskSpeaking(item.word);
+  return `
+  <div class="card">
+    <div class="row flex-between">
+      <button class="ghost sm" id="quitSession">✖ Kilépés</button>
+      <span class="muted small">${s.idx+1} / ${s.queue.length} · ✅${s.correct} ❌${s.wrong}</span>
+    </div>
+    <div class="progress-bar" style="margin:8px 0"><div style="width:${pct}%"></div></div>
+  </div>
+  <div class="card" id="taskCard">${body}</div>`;
+}
+function dirHuDe(){ return Math.random()<0.5; } // true = de->hu
+
+function taskMeaning(w){
+  const deToHu = dirHuDe();
+  const prompt = deToHu ? (w.artikel?`${w.artikel} ${w.term}`:w.term) : w.meaning;
+  const voiceMode = S.voice.meaning;
+  return `
+    <div class="muted small center">${deToHu?"Mi a jelentése?":"Hogy mondod németül?"}</div>
+    <div class="flashword">${esc(prompt)}</div>
+    <div class="center"><button class="spk sm" id="sayPrompt">🔊</button></div>
+    ${answerArea("meaning", voiceMode, {de:w.artikel?`${w.artikel} ${w.term}`:w.term, hu:w.meaning, accept: deToHu? w.meaning : (w.artikel?`${w.artikel} ${w.term}`:w.term)})}
+  `;
+}
+function taskArtikel(w){
+  return `
+    <div class="muted small center">Melyik a helyes névelő?</div>
+    <div class="flashword">${esc(w.term)}</div>
+    <div class="center"><button class="spk sm" id="sayPrompt">🔊</button></div>
+    <div class="row" style="justify-content:center;margin-top:14px" id="artikelBtns">
+      <button class="optbtn" data-ans="der" style="border-color:var(--der)">der</button>
+      <button class="optbtn" data-ans="die" style="border-color:var(--die)">die</button>
+      <button class="optbtn" data-ans="das" style="border-color:var(--das)">das</button>
+    </div>
+    ${S.voice.artikel?voiceAnswerArea():''}
+    <div id="fbArea"></div>
+  `;
+}
+function taskPlural(w){
+  return `
+    <div class="muted small center">Írd be a többes számot!</div>
+    <div class="flashword">${w.artikel||''} ${esc(w.term)} <span class="muted" style="font-size:1rem">(Sg.)</span></div>
+    <div class="center"><button class="spk sm" id="sayPrompt">🔊</button></div>
+    ${answerArea("plural", S.voice.plural, {accept:w.plural})}
+  `;
+}
+function taskRektion(w){
+  const cloze = Math.random()<0.5 && w.example && w.rektionPrep && w.example.toLowerCase().includes(w.rektionPrep.toLowerCase());
+  if(cloze){
+    const re=new RegExp('\\b'+w.rektionPrep+'\\b','i');
+    const clozed = w.example.replace(re,'____');
+    return `
+    <div class="muted small center">Egészítsd ki a mondatot (elöljárószó)!</div>
+    <div class="flashword" style="font-size:1.25rem">${esc(clozed)}</div>
+    <div class="muted small center">${esc(w.term)} — ${esc(w.meaning)}</div>
+    ${answerArea("rektion", S.voice.rektion, {accept:w.rektionPrep})}
+    `;
+  }
+  return `
+    <div class="muted small center">Milyen vonzata van ennek az igének?</div>
+    <div class="flashword">${esc(w.term)}</div>
+    <div class="row" style="margin-top:10px">
+      <select id="prepSel" class="grow">
+        <option value="">(nincs elöljáró)</option>
+        ${PREPS.map(p=>`<option value="${p}">${p}</option>`).join('')}
+      </select>
+      <select id="caseSel" class="grow">
+        <option value="">válassz esetet</option>
+        ${CASES.map(c=>`<option value="${c}">${c}</option>`).join('')}
+      </select>
+    </div>
+    <button class="primary" id="rektionSubmit" style="width:100%;margin-top:10px">Ellenőrzés</button>
+    <div id="fbArea"></div>
+  `;
+}
+function taskSentence(w){
+  const req = w.rektionCase? `(vonzat: ${w.rektionPrep?w.rektionPrep+' + ':''}${w.rektionCase})`:'';
+  return `
+    <div class="muted small center">Alkoss saját mondatot ezzel a szóval!</div>
+    <div class="flashword">${esc(w.term)}</div>
+    <div class="muted small center">${esc(w.meaning)} ${req}</div>
+    <textarea id="sentenceInput" placeholder="Írd ide a mondatodat..." style="margin-top:10px"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="mic" id="micSentence">🎤</button>
+      <button class="primary grow" id="sentenceSubmit">AI ellenőrzés</button>
+    </div>
+    <div id="fbArea"></div>
+  `;
+}
+function taskMinimal(a,b){
+  return `
+    <div class="muted small center">Párosítsd az igéket a vonzatukkal!</div>
+    <div class="grid2" style="margin-top:10px">
+      <div class="card" style="margin:0"><b>${esc(a.term)}</b><div class="muted small">${esc(a.meaning)}</div>
+        <select class="minSel" data-w="a">
+          <option value="">eset?</option>
+          ${CASES.map(c=>`<option value="${c}">${c}</option>`).join('')}
+        </select>
+      </div>
+      <div class="card" style="margin:0"><b>${esc(b.term)}</b><div class="muted small">${esc(b.meaning)}</div>
+        <select class="minSel" data-w="b">
+          <option value="">eset?</option>
+          ${CASES.map(c=>`<option value="${c}">${c}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <button class="primary" id="minimalSubmit" style="width:100%;margin-top:10px">Ellenőrzés</button>
+    <div id="fbArea"></div>
+  `;
+}
+function taskSpeaking(w){
+  return `
+    <div class="muted small center">Hallgasd meg, majd mondd vissza (shadowing)!</div>
+    <div class="flashword" style="font-size:1.3rem">${esc(w.example||w.term)}</div>
+    <div class="row" style="justify-content:center;margin-top:10px">
+      <button class="spk" id="sayPrompt">🔊</button>
+      <button class="mic" id="micSpeak">🎤</button>
+    </div>
+    <div id="heardText" class="muted small center" style="margin-top:8px"></div>
+    <div id="fbArea"></div>
+  `;
+}
+function answerArea(mode, voiceMode, data){
+  if(voiceMode && S.speechOk){
+    return `<div class="row" style="justify-content:center;margin-top:12px"><button class="mic" id="micAnswer" data-mode="${mode}">🎤</button></div>
+      <div id="heardText" class="muted small center" style="margin-top:6px"></div>
+      <div id="fbArea"></div>`;
+  }
+  return `<div class="row" style="margin-top:12px">
+      <input type="text" id="typeAnswer" class="grow" placeholder="Válasz..." autocomplete="off">
+      <button class="primary" id="typeSubmit" data-mode="${mode}">OK</button>
+    </div><div id="fbArea"></div>`;
+}
+function voiceAnswerArea(){
+  return `<div class="row" style="justify-content:center;margin-top:10px"><button class="mic" id="micAnswer" data-mode="artikel">🎤</button></div><div id="heardText" class="muted small center"></div>`;
+}
+
+function showFeedback(correct, msg){
+  const fb=el('#fbArea'); if(!fb) return;
+  fb.innerHTML = `<div class="${correct?'hint':'hint'}" style="border-color:${correct?'var(--ok)':'var(--bad)'};color:${correct?'var(--ok)':'var(--bad)'}">${correct?'✅ ':'❌ '}${esc(msg)}</div>`;
+}
+function nextAfterDelay(ms){ setTimeout(()=>{ S.session.idx++; S.session.answered=false; render(); }, ms||1200); }
+
+function checkAnswer(mode, word, given){
+  let correct=false, correctAnswer="";
+  if(mode==="meaning"){ correctAnswer = word._acceptMeaning || word.meaning; correct = fuzzyEq(given, word._acceptMeaning || word.meaning); }
+  else if(mode==="plural"){ correctAnswer = word.plural; correct = fuzzyEq(given, word.plural); }
+  else if(mode==="rektion"){ correctAnswer = word.rektionPrep||''; correct = fuzzyEq(given, word.rektionPrep||''); }
+  return {correct, correctAnswer};
+}
+
+function bindSessionEvents(){
+  const s=S.session; if(!s) return;
+  const item=s.queue[s.idx];
+  if(!item) return;
+  el('#quitSession')?.addEventListener('click',()=>{S.session=null;render();});
+  el('#sayPrompt')?.addEventListener('click',()=>{
+    const w=item.word;
+    const text = item.mode==="speaking"||item.mode==="rektion" ? (w.example||w.term) : (w.artikel?`${w.artikel} ${w.term}`:w.term);
+    speak(text);
+  });
+
+  function finish(correct, mode, word){
+    recordMode(word, mode, correct);
+    if(isLeech(word) && !word._leechAsked){
+      word._leechAsked=true;
+      askMnemonic(word);
+    }
+    if(correct){ s.correct++; } else { s.wrong++; }
+    saveWord(word);
+  }
+
+  // meaning / plural / rektion (cloze) text or voice answer
+  el('#typeSubmit')?.addEventListener('click',()=>{
+    const mode=el('#typeSubmit').dataset.mode;
+    const given=el('#typeAnswer').value;
+    doCheckAndAdvance(mode,item.word,given);
+  });
+  el('#typeAnswer')?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ el('#typeSubmit').click(); } });
+  el('#micAnswer')?.addEventListener('click',(e)=>{
+    const btn=e.currentTarget; const mode=btn.dataset.mode;
+    btn.classList.add('live');
+    listenOnce(text=>{
+      btn.classList.remove('live');
+      el('#heardText')?.insertAdjacentHTML('beforeend',`<br>Felismerve: „${esc(text)}”`);
+      doCheckAndAdvance(mode,item.word,text);
+    }, err=>{
+      btn.classList.remove('live');
+      toast("A mikrofon nem elérhető — váltás gépelésre.","warn");
+      S.speechOk=false;
+      render();
+    });
+  });
+
+  function doCheckAndAdvance(mode,word,given){
+    const r=checkAnswer(mode,word,given);
+    showFeedback(r.correct, r.correct? "Helyes!" : `Helyes válasz: ${r.correctAnswer}`);
+    finish(r.correct, mode, word);
+    nextAfterDelay(1400);
+  }
+
+  // artikel buttons
+  el('#artikelBtns')?.querySelectorAll('[data-ans]').forEach(b=>b.addEventListener('click',()=>{
+    const ans=b.dataset.ans; const correct = ans===item.word.artikel;
+    el('#artikelBtns').querySelectorAll('[data-ans]').forEach(x=>{
+      if(x.dataset.ans===item.word.artikel) x.classList.add('correct');
+      if(x===b && !correct) x.classList.add('wrong');
+      x.disabled=true;
+    });
+    finish(correct,"artikel",item.word);
+    nextAfterDelay(1300);
+  }));
+
+  // rektion select submit
+  el('#rektionSubmit')?.addEventListener('click',()=>{
+    const prep=el('#prepSel').value, cs=el('#caseSel').value;
+    const correct = (prep||null)===(item.word.rektionPrep||null) && cs===item.word.rektionCase;
+    showFeedback(correct, correct?"Helyes vonzat!":`Helyes: ${item.word.rektionPrep?item.word.rektionPrep+' + ':''}${item.word.rektionCase}`);
+    finish(correct,"rektion",item.word);
+    nextAfterDelay(1600);
+  });
+
+  // sentence AI check
+  el('#micSentence')?.addEventListener('click',e=>{
+    e.currentTarget.classList.add('live');
+    listenOnce(text=>{ e.currentTarget.classList.remove('live'); el('#sentenceInput').value=text; },
+      ()=>{ e.currentTarget.classList.remove('live'); toast("Mikrofon nem elérhető.","warn"); });
+  });
+  el('#sentenceSubmit')?.addEventListener('click',async ()=>{
+    const text=el('#sentenceInput').value.trim();
+    if(!text){ toast("Írj egy mondatot!","warn"); return; }
+    const btn=el('#sentenceSubmit'); btn.disabled=true; btn.textContent="⏳ AI ellenőrzi...";
+    const res = await aiCheckSentence(item.word, text);
+    btn.disabled=false; btn.textContent="AI ellenőrzés";
+    const correct = res.correct===true;
+    showFeedback(correct, (res.feedback_hu||'')+(res.corrected&&!correct?` Javítva: „${res.corrected}”`:''));
+    finish(correct,"sentence",item.word);
+    nextAfterDelay(2600);
+  });
+
+  // minimal pairs
+  el('#minimalSubmit')?.addEventListener('click',()=>{
+    const a=document.querySelector('.minSel[data-w=a]').value;
+    const b=document.querySelector('.minSel[data-w=b]').value;
+    const correct = a===item.word.rektionCase && b===item.pair.rektionCase;
+    showFeedback(correct, correct?"Mindkettő helyes!":`Helyes: ${item.word.term}=${item.word.rektionCase}, ${item.pair.term}=${item.pair.rektionCase}`);
+    finish(correct,"minimal",item.word);
+    if(!correct) recordMode(item.pair,"minimal",false); else recordMode(item.pair,"minimal",true);
+    saveWord(item.pair);
+    nextAfterDelay(1800);
+  });
+
+  // speaking / shadowing
+  el('#micSpeak')?.addEventListener('click',e=>{
+    e.currentTarget.classList.add('live');
+    listenOnce(text=>{
+      e.currentTarget.classList.remove('live');
+      el('#heardText').textContent = "Amit felismert: „"+text+"”";
+      const correct = fuzzyEq(text, item.word.example||item.word.term);
+      showFeedback(correct, correct?"Szép munka!":"Próbáld újra, figyelj a kiejtésre!");
+      finish(correct,"speaking",item.word);
+      nextAfterDelay(1800);
+    }, ()=>{ e.currentTarget.classList.remove('live'); toast("Mikrofon nem elérhető.","warn"); });
+  });
+}
+function askMnemonic(word){
+  const bg=document.createElement('div'); bg.className='modal-bg';
+  bg.innerHTML=`<div class="modal">
+    <h3>⚠️ Makacs hiba: ${esc(word.term)}</h3>
+    <p class="small muted">Ezt a szót többször is elrontottad. Adj hozzá egy saját emlékeztetőt (mnemonikát) vagy extra kontextust, ami segít megjegyezni!</p>
+    <textarea id="mnemoInput" placeholder="pl. »der Tisch« – gondolj egy asztalra, amin térkép (Tisch~Tér-kép) van...">${esc(word.mnemonic||'')}</textarea>
+    <div class="row" style="justify-content:flex-end;margin-top:10px">
+      <button class="ghost" id="mnemoSkip">Később</button>
+      <button class="primary" id="mnemoSave">Mentés</button>
+    </div>
+  </div>`;
+  document.body.appendChild(bg);
+  bg.querySelector('#mnemoSkip').onclick=()=>bg.remove();
+  bg.querySelector('#mnemoSave').onclick=async ()=>{
+    word.mnemonic=bg.querySelector('#mnemoInput').value.trim();
+    word.consecWrong=0;
+    await saveWord(word);
+    bg.remove();
+    toast("Mnemonika elmentve!","ok");
+  };
+}
+
+/* ---------- STATS ---------- */
+function viewStats(){
+  const total=S.words.length;
+  const modes=["meaning","artikel","plural","rektion","sentence","speaking","minimal"];
+  const sums={}; modes.forEach(m=>sums[m]={c:0,w:0});
+  S.words.forEach(w=>{ modes.forEach(m=>{ const s=w.modeStats?.[m]; if(s){ sums[m].c+=s.c; sums[m].w+=s.w; } }); });
+  const leeches=S.words.filter(isLeech);
+  const labelHu={meaning:"Jelentés",artikel:"Névelő",plural:"Többes szám",rektion:"Vonzat",sentence:"Mondatalkotás",speaking:"Beszéd",minimal:"Minimálpár"};
+  return `
+  <div class="card">
+    <h2>📊 Áttekintés</h2>
+    <div class="statrow"><span>Szavak száma</span><b>${total}</b></div>
+    <div class="statrow"><span>Összes ismétlés</span><b>${S.meta?.totalReviews||0}</b></div>
+    <div class="statrow"><span>Sorozat (streak)</span><b>${S.meta?.streak||0} nap</b></div>
+    <div class="statrow"><span>Makacs hibák (leech)</span><b>${leeches.length}</b></div>
+  </div>
+  <div class="card">
+    <h3>Hibaarány feladattípusonként</h3>
+    ${modes.map(m=>{
+      const tot=sums[m].c+sums[m].w; if(!tot) return '';
+      const pct=Math.round(100*sums[m].w/tot);
+      return `<div style="margin-bottom:8px">
+        <div class="flex-between small"><span>${labelHu[m]}</span><span class="muted">${sums[m].c} helyes / ${sums[m].w} hibás</span></div>
+        <div class="progress-bar"><div style="width:${100-pct}%"></div></div>
+      </div>`;
+    }).join('') || '<div class="muted small">Még nincs gyakorlási adat.</div>'}
+  </div>
+  ${leeches.length?`<div class="card">
+    <h3>⚠️ Makacs hibák</h3>
+    ${leeches.map(w=>`<div class="list-item"><div><b>${esc(w.term)}</b><div class="muted small">${esc(w.meaning)}${w.mnemonic?' · 💡 '+esc(w.mnemonic):''}</div></div></div>`).join('')}
+  </div>`:''}
+  `;
+}
+
+/* ---------- init ---------- */
+(function boot(){
+  S.speechOk = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  render();
+  initCapabilities();
+})();
+</script>
+</body>
+</html>
