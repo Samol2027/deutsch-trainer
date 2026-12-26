@@ -185,6 +185,12 @@ input:checked+.slider:before{transform:translateX(18px);}
 
 const CASES=["Akkusativ","Dativ","Genitiv"];
 const PREPS=["an","auf","bei","durch","für","gegen","in","mit","nach","ohne","über","um","unter","von","vor","zu","zwischen"];
+const PREP_CASES=["Akkusativ","Dativ","Genitiv","Wechsel (Akk./Dat.)"];
+const PRON_TYPES=["Személyes névmás","Birtokos névmás","Visszaható névmás","Vonatkozó névmás","Mutató névmás","Kérdő névmás","Határozatlan névmás"];
+const CONJ_TYPES=["Mellérendelő (egyenes szórend)","Alárendelő (KATI szórend)"];
+const NUM_TYPES=["Tőszámnév","Sorszámnév"];
+const ADV_TYPES=["Hely","Idő","Mód","Ok","Fok"];
+const TYPE_LABELS={noun:"Főnév",verb:"Ige",adjective:"Melléknév",adverb:"Határozószó",pronoun:"Névmás",preposition:"Elöljárószó",conjunction:"Kötőszó",numeral:"Számnév",interjection:"Indulatszó",other:"Egyéb"};
 
 const S={
   words:[], meta:null, db:null, sample:null, tts:null, user:null,
@@ -203,9 +209,11 @@ function toast(msg,kind){
 function blankWord(){
   return {id:uid(),type:"noun",term:"",meaning:"",example:"",category:"Általános",createdAt:Date.now(),
     artikel:null,plural:null,rektionPrep:null,rektionCase:null,separable:false,separablePrefix:null,
-    perfekt:null,aux:null,mnemonic:null,consecWrong:0,
+    perfekt:null,aux:null,
+    komparativ:null,superlativ:null,govCase:null,pronType:null,conjType:null,numType:null,advType:null,
+    mnemonic:null,consecWrong:0,
     srs:{due:Date.now(),interval:0,ease:2.3,reps:0,lapses:0},
-    modeStats:{meaning:{c:0,w:0},artikel:{c:0,w:0},plural:{c:0,w:0},rektion:{c:0,w:0},sentence:{c:0,w:0},speaking:{c:0,w:0},minimal:{c:0,w:0}}};
+    modeStats:{meaning:{c:0,w:0},artikel:{c:0,w:0},plural:{c:0,w:0},rektion:{c:0,w:0},sentence:{c:0,w:0},speaking:{c:0,w:0},minimal:{c:0,w:0},komparativ:{c:0,w:0}}};
 }
 function defaultMeta(){return {streak:0,lastDate:null,totalReviews:0,todayDate:todayStr(),todayCount:0,dailyGoal:15};}
 
@@ -362,6 +370,30 @@ A főnév: "${term}". A plural mezőbe csak a többes szám alakot írd (nével�
     instruction = `Egy német nyelvtanuló alkalmazáshoz adj meg egy igét szigorúan JSON formátumban, más szöveg nélkül:
 {"meaning_hu":"magyar jelentés","rektionPrep":"elöljárószó vagy null ha nincs","rektionCase":"Akkusativ|Dativ|Genitiv vagy null","separable":true|false,"separablePrefix":"igekötő vagy null","perfekt":"Partizip II alak","aux":"haben|sein","example":"egy természetes német példamondat a vonzattal"}
 Az ige: "${term}".`;
+  } else if(type==="adjective"){
+    instruction = `Egy német melléknévhez adj meg szigorúan JSON-t, más szöveg nélkül:
+{"meaning_hu":"magyar jelentés","komparativ":"közép fok (pl. schöner)","superlativ":"felsőfok (pl. am schönsten)","example":"egy természetes német példamondat"}
+A melléknév: "${term}".`;
+  } else if(type==="preposition"){
+    instruction = `Egy német elöljárószóhoz adj meg szigorúan JSON-t, más szöveg nélkül:
+{"meaning_hu":"magyar jelentés","govCase":"Akkusativ|Dativ|Genitiv|Wechsel (Akk./Dat.)","example":"egy természetes német példamondat az elöljárószóval"}
+Az elöljárószó: "${term}".`;
+  } else if(type==="pronoun"){
+    instruction = `Egy német névmáshoz adj meg szigorúan JSON-t, más szöveg nélkül:
+{"meaning_hu":"magyar jelentés","pronType":"Személyes névmás|Birtokos névmás|Visszaható névmás|Vonatkozó névmás|Mutató névmás|Kérdő névmás|Határozatlan névmás","example":"egy természetes német példamondat"}
+A névmás: "${term}".`;
+  } else if(type==="conjunction"){
+    instruction = `Egy német kötőszóhoz adj meg szigorúan JSON-t, más szöveg nélkül:
+{"meaning_hu":"magyar jelentés","conjType":"Mellérendelő (egyenes szórend)|Alárendelő (KATI szórend)","example":"egy természetes német példamondat"}
+A kötőszó: "${term}".`;
+  } else if(type==="numeral"){
+    instruction = `Egy német számnévhez adj meg szigorúan JSON-t, más szöveg nélkül:
+{"meaning_hu":"magyar jelentés","numType":"Tőszámnév|Sorszámnév","example":"egy természetes német példamondat"}
+A számnév: "${term}".`;
+  } else if(type==="adverb"){
+    instruction = `Egy német határozószóhoz adj meg szigorúan JSON-t, más szöveg nélkül:
+{"meaning_hu":"magyar jelentés","advType":"Hely|Idő|Mód|Ok|Fok","example":"egy természetes német példamondat"}
+A határozószó: "${term}".`;
   } else {
     instruction = `Adj meg egy német szóhoz szigorúan JSON-t, más szöveg nélkül: {"meaning_hu":"magyar jelentés","example":"egy természetes német példamondat"}. A szó: "${term}".`;
   }
@@ -455,7 +487,7 @@ function viewWords(){
       <button class="primary" id="addWordBtn">➕ Új szó</button>
     </div>
     <div class="row" style="margin-bottom:6px">
-      ${["all","noun","verb","other"].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":t==="noun"?"Főnév":t==="verb"?"Ige":"Egyéb"}</span>`).join('')}
+      ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
     </div>
     <div class="row">
       ${cats.map(c=>`<span class="pill ${S.filterCat===c?'active':''}" data-fc="${esc(c)}">${c==="all"?"Minden kategória":esc(c)}</span>`).join('')}
@@ -466,9 +498,15 @@ function viewWords(){
   </div>`;
 }
 function wordRow(w){
-  const badge = w.type==="noun" && w.artikel ? `<span class="badge b-${w.artikel}">${w.artikel}</span>` : (w.type==="verb"?`<span class="badge b-cat">Ige</span>`:`<span class="badge b-cat">Egyéb</span>`);
+  const badge = w.type==="noun" && w.artikel ? `<span class="badge b-${w.artikel}">${w.artikel}</span>` : `<span class="badge b-cat">${TYPE_LABELS[w.type]||'Egyéb'}</span>`;
   const sub = w.type==="noun" ? `${w.plural?('Tbsz: '+esc(w.plural)):''}` :
-              w.type==="verb" ? `${w.rektionPrep?esc(w.rektionPrep)+' + ':''}${w.rektionCase||''}${w.separable?' · elváló':''}` : '';
+              w.type==="verb" ? `${w.rektionPrep?esc(w.rektionPrep)+' + ':''}${w.rektionCase||''}${w.separable?' · elváló':''}` :
+              w.type==="adjective" ? `${w.komparativ?esc(w.komparativ):''}${w.superlativ?(' · '+esc(w.superlativ)):''}` :
+              w.type==="preposition" ? `${w.govCase?esc(w.govCase):''}` :
+              w.type==="pronoun" ? `${w.pronType?esc(w.pronType):''}` :
+              w.type==="conjunction" ? `${w.conjType?esc(w.conjType):''}` :
+              w.type==="numeral" ? `${w.numType?esc(w.numType):''}` :
+              w.type==="adverb" ? `${w.advType?esc(w.advType):''}` : '';
   return `<div class="list-item">
     <div>
       <div>${badge} <span class="wordterm">${esc(w.term)}</span> ${isLeech(w)?'<span class="tag" style="color:var(--bad)">nehéz szó</span>':''}</div>
@@ -497,7 +535,14 @@ function wordFormHtml(w){
       <select id="f_type">
         <option value="noun" ${w.type==='noun'?'selected':''}>Főnév</option>
         <option value="verb" ${w.type==='verb'?'selected':''}>Ige</option>
-        <option value="other" ${w.type==='other'?'selected':''}>Melléknév / egyéb</option>
+        <option value="adjective" ${w.type==='adjective'?'selected':''}>Melléknév</option>
+        <option value="adverb" ${w.type==='adverb'?'selected':''}>Határozószó</option>
+        <option value="pronoun" ${w.type==='pronoun'?'selected':''}>Névmás</option>
+        <option value="preposition" ${w.type==='preposition'?'selected':''}>Elöljárószó</option>
+        <option value="conjunction" ${w.type==='conjunction'?'selected':''}>Kötőszó</option>
+        <option value="numeral" ${w.type==='numeral'?'selected':''}>Számnév</option>
+        <option value="interjection" ${w.type==='interjection'?'selected':''}>Indulatszó</option>
+        <option value="other" ${w.type==='other'?'selected':''}>Egyéb</option>
       </select>
     </div>
     <div class="field"><label>Szó (alapalak)</label>
@@ -562,6 +607,58 @@ function typeFieldsHtml(w){
       </div>
     </div>`;
   }
+  if(w.type==="adjective"){
+    return `
+    <div class="grid2">
+      <div class="field"><label>Közép fok (Komparativ)</label><input type="text" id="f_komp" value="${esc(w.komparativ)}" placeholder="pl. schöner"></div>
+      <div class="field"><label>Felsőfok (Superlativ)</label><input type="text" id="f_sup" value="${esc(w.superlativ)}" placeholder="pl. am schönsten"></div>
+    </div>`;
+  }
+  if(w.type==="preposition"){
+    return `
+    <div class="field"><label>Vonzott eset</label>
+      <select id="f_govcase">
+        <option value="" ${!w.govCase?'selected':''}>—</option>
+        ${PREP_CASES.map(c=>`<option value="${c}" ${w.govCase===c?'selected':''}>${c}</option>`).join('')}
+      </select>
+    </div>`;
+  }
+  if(w.type==="pronoun"){
+    return `
+    <div class="field"><label>Névmás típusa</label>
+      <select id="f_prontype">
+        <option value="" ${!w.pronType?'selected':''}>—</option>
+        ${PRON_TYPES.map(c=>`<option value="${c}" ${w.pronType===c?'selected':''}>${c}</option>`).join('')}
+      </select>
+    </div>`;
+  }
+  if(w.type==="conjunction"){
+    return `
+    <div class="field"><label>Kötőszó típusa</label>
+      <select id="f_conjtype">
+        <option value="" ${!w.conjType?'selected':''}>—</option>
+        ${CONJ_TYPES.map(c=>`<option value="${c}" ${w.conjType===c?'selected':''}>${c}</option>`).join('')}
+      </select>
+    </div>`;
+  }
+  if(w.type==="numeral"){
+    return `
+    <div class="field"><label>Számnév típusa</label>
+      <select id="f_numtype">
+        <option value="" ${!w.numType?'selected':''}>—</option>
+        ${NUM_TYPES.map(c=>`<option value="${c}" ${w.numType===c?'selected':''}>${c}</option>`).join('')}
+      </select>
+    </div>`;
+  }
+  if(w.type==="adverb"){
+    return `
+    <div class="field"><label>Határozó típusa (opcionális)</label>
+      <select id="f_advtype">
+        <option value="" ${!w.advType?'selected':''}>—</option>
+        ${ADV_TYPES.map(c=>`<option value="${c}" ${w.advType===c?'selected':''}>${c}</option>`).join('')}
+      </select>
+    </div>`;
+  }
   return '';
 }
 function bindWordForm(bg,w){
@@ -592,6 +689,19 @@ function bindWordForm(bg,w){
       if(res.separablePrefix) bg.querySelector('#f_sepfix').value=res.separablePrefix;
       if(res.perfekt) bg.querySelector('#f_perfekt').value=res.perfekt;
       if(res.aux) bg.querySelector('#f_aux').value=res.aux;
+    } else if(w.type==="adjective"){
+      if(res.komparativ) bg.querySelector('#f_komp').value=res.komparativ;
+      if(res.superlativ) bg.querySelector('#f_sup').value=res.superlativ;
+    } else if(w.type==="preposition"){
+      if(res.govCase) bg.querySelector('#f_govcase').value=res.govCase;
+    } else if(w.type==="pronoun"){
+      if(res.pronType) bg.querySelector('#f_prontype').value=res.pronType;
+    } else if(w.type==="conjunction"){
+      if(res.conjType) bg.querySelector('#f_conjtype').value=res.conjType;
+    } else if(w.type==="numeral"){
+      if(res.numType) bg.querySelector('#f_numtype').value=res.numType;
+    } else if(w.type==="adverb"){
+      if(res.advType) bg.querySelector('#f_advtype').value=res.advType;
     }
     if(res.meaning_hu && !bg.querySelector('#f_meaning').value) bg.querySelector('#f_meaning').value=res.meaning_hu;
     if(res.example && !bg.querySelector('#f_example').value) bg.querySelector('#f_example').value=res.example;
@@ -613,6 +723,19 @@ function bindWordForm(bg,w){
       w.separablePrefix=bg.querySelector('#f_sepfix').value.trim()||null;
       w.perfekt=bg.querySelector('#f_perfekt').value.trim()||null;
       w.aux=bg.querySelector('#f_aux').value||null;
+    } else if(w.type==="adjective"){
+      w.komparativ=bg.querySelector('#f_komp').value.trim()||null;
+      w.superlativ=bg.querySelector('#f_sup').value.trim()||null;
+    } else if(w.type==="preposition"){
+      w.govCase=bg.querySelector('#f_govcase').value||null;
+    } else if(w.type==="pronoun"){
+      w.pronType=bg.querySelector('#f_prontype').value||null;
+    } else if(w.type==="conjunction"){
+      w.conjType=bg.querySelector('#f_conjtype').value||null;
+    } else if(w.type==="numeral"){
+      w.numType=bg.querySelector('#f_numtype').value||null;
+    } else if(w.type==="adverb"){
+      w.advType=bg.querySelector('#f_advtype').value||null;
     }
     if(!w.term){ toast("A szó mező kötelező.","bad"); return; }
     await saveWord(w);
@@ -658,7 +781,8 @@ const MODES=[
   {k:"meaning",name:"Klasszikus kártya",icon:"🔁",desc:"Szó ↔ jelentés, spaced repetition alapon."},
   {k:"artikel",name:"Névelő-kvíz",icon:"🎨",desc:"der/die/das — színkódolva."},
   {k:"plural",name:"Többes szám gyakorló",icon:"➗",desc:"Gépeld be a helyes többes számot."},
-  {k:"rektion",name:"Vonzat-gyakorló",icon:"🧩",desc:"Elöljárószó + eset pótlása."},
+  {k:"rektion",name:"Vonzat-gyakorló",icon:"🧩",desc:"Igék és elöljárószók vonzatának (eset) gyakorlása."},
+  {k:"komparativ",name:"Fokozás gyakorló",icon:"📈",desc:"Melléknevek közép- és felsőfokának gyakorlása."},
   {k:"sentence",name:"Mondatalkotó",icon:"✍️",desc:"Írj saját mondatot — az AI kijavítja."},
   {k:"minimal",name:"Minimálpár gyakorlat",icon:"⚖️",desc:"Hasonló, de eltérő vonzatú igék."},
   {k:"speaking",name:"Csak beszéd / Shadowing",icon:"🎤",desc:"Hallgasd meg, és mondd vissza mikrofonnal."}
@@ -692,7 +816,9 @@ function viewStudyHome(){
 function eligibleModesForWord(w){
   if(w.type==="noun") return ["meaning","artikel", w.plural?"plural":null].filter(Boolean);
   if(w.type==="verb") return ["meaning", w.rektionCase?"rektion":null, "sentence"].filter(Boolean);
-  return ["meaning"];
+  if(w.type==="adjective") return ["meaning", (w.komparativ&&w.superlativ)?"komparativ":null, "sentence"].filter(Boolean);
+  if(w.type==="preposition") return ["meaning", w.govCase?"rektion":null].filter(Boolean);
+  return ["meaning", w.example?"sentence":null].filter(Boolean);
 }
 function buildQueue(mode,count){
   let pool = S.words.slice();
@@ -709,8 +835,9 @@ function buildQueue(mode,count){
       m = opts[Math.floor(Math.random()*opts.length)];
     } else if(mode==="artikel" && w.type!=="noun"){ continue; }
     else if(mode==="plural" && (w.type!=="noun" || !w.plural)){ continue; }
-    else if(mode==="rektion" && (w.type!=="verb" || !w.rektionCase)){ continue; }
-    else if(mode==="sentence" && w.type==="other" && !w.meaning){ continue; }
+    else if(mode==="rektion" && !((w.type==="verb"&&w.rektionCase)||(w.type==="preposition"&&w.govCase))){ continue; }
+    else if(mode==="komparativ" && (w.type!=="adjective" || !w.komparativ || !w.superlativ)){ continue; }
+    else if(mode==="sentence" && !w.meaning){ continue; }
     else if(mode==="speaking" && !w.example){ continue; }
     queue.push({word:w, mode:m});
   }
@@ -752,6 +879,7 @@ function viewSession(){
   else if(item.mode==="artikel") body=taskArtikel(item.word);
   else if(item.mode==="plural") body=taskPlural(item.word);
   else if(item.mode==="rektion") body=taskRektion(item.word);
+  else if(item.mode==="komparativ") body=taskKomparativ(item.word);
   else if(item.mode==="sentence") body=taskSentence(item.word);
   else if(item.mode==="minimal") body=taskMinimal(item.word,item.pair);
   else if(item.mode==="speaking") body=taskSpeaking(item.word);
@@ -801,6 +929,19 @@ function taskPlural(w){
   `;
 }
 function taskRektion(w){
+  if(w.type==="preposition"){
+    return `
+    <div class="muted small center">Milyen esetet vonz ez az elöljárószó?</div>
+    <div class="flashword">${esc(w.term)}</div>
+    <div class="center"><button class="spk sm" id="sayPrompt">🔊</button></div>
+    <select id="caseSel" style="margin-top:10px">
+      <option value="">válassz esetet</option>
+      ${PREP_CASES.map(c=>`<option value="${c}">${c}</option>`).join('')}
+    </select>
+    <button class="primary" id="prepCaseSubmit" style="width:100%;margin-top:10px">Ellenőrzés</button>
+    <div id="fbArea"></div>
+    `;
+  }
   const cloze = Math.random()<0.5 && w.example && w.rektionPrep && w.example.toLowerCase().includes(w.rektionPrep.toLowerCase());
   if(cloze){
     const re=new RegExp('\\b'+w.rektionPrep+'\\b','i');
@@ -826,6 +967,21 @@ function taskRektion(w){
       </select>
     </div>
     <button class="primary" id="rektionSubmit" style="width:100%;margin-top:10px">Ellenőrzés</button>
+    <div id="fbArea"></div>
+  `;
+}
+function taskKomparativ(w){
+  return `
+    <div class="muted small center">Fokozd a melléknevet!</div>
+    <div class="flashword">${esc(w.term)}</div>
+    <div class="center"><button class="spk sm" id="sayPrompt">🔊</button></div>
+    <div class="row" style="margin-top:12px">
+      <input type="text" id="kompInput" class="grow" placeholder="közép fok (pl. schöner)">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <input type="text" id="supInput" class="grow" placeholder="felsőfok (pl. am schönsten)">
+    </div>
+    <button class="primary" id="kompSubmit" style="width:100%;margin-top:10px">Ellenőrzés</button>
     <div id="fbArea"></div>
   `;
 }
@@ -975,6 +1131,22 @@ function bindSessionEvents(){
     finish(correct,"rektion",item.word);
     nextAfterDelay(1600);
   });
+  // preposition case submit
+  el('#prepCaseSubmit')?.addEventListener('click',()=>{
+    const cs=el('#caseSel').value;
+    const correct = cs===item.word.govCase;
+    showFeedback(correct, correct?"Helyes eset!":`Helyes: ${item.word.govCase}`);
+    finish(correct,"rektion",item.word);
+    nextAfterDelay(1600);
+  });
+  // komparativ submit
+  el('#kompSubmit')?.addEventListener('click',()=>{
+    const k=el('#kompInput').value, s=el('#supInput').value;
+    const correct = fuzzyEq(k,item.word.komparativ) && fuzzyEq(s,item.word.superlativ);
+    showFeedback(correct, correct?"Mindkettő helyes!":`Helyes: ${item.word.komparativ} – ${item.word.superlativ}`);
+    finish(correct,"komparativ",item.word);
+    nextAfterDelay(1800);
+  });
 
   // sentence AI check
   el('#micSentence')?.addEventListener('click',e=>{
@@ -1044,11 +1216,11 @@ function askMnemonic(word){
 /* ---------- STATS ---------- */
 function viewStats(){
   const total=S.words.length;
-  const modes=["meaning","artikel","plural","rektion","sentence","speaking","minimal"];
+  const modes=["meaning","artikel","plural","rektion","komparativ","sentence","speaking","minimal"];
   const sums={}; modes.forEach(m=>sums[m]={c:0,w:0});
   S.words.forEach(w=>{ modes.forEach(m=>{ const s=w.modeStats?.[m]; if(s){ sums[m].c+=s.c; sums[m].w+=s.w; } }); });
   const leeches=S.words.filter(isLeech);
-  const labelHu={meaning:"Jelentés",artikel:"Névelő",plural:"Többes szám",rektion:"Vonzat",sentence:"Mondatalkotás",speaking:"Beszéd",minimal:"Minimálpár"};
+  const labelHu={meaning:"Jelentés",artikel:"Névelő",plural:"Többes szám",rektion:"Vonzat",komparativ:"Fokozás",sentence:"Mondatalkotás",speaking:"Beszéd",minimal:"Minimálpár"};
   return `
   <div class="card">
     <h2>📊 Áttekintés</h2>
