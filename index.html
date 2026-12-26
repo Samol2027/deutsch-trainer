@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>Deutsch Trainer</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <style>
 :root{
   --bg:#0f1117; --panel:#171a23; --panel2:#1f2330; --border:#2a2f3d;
@@ -91,9 +94,57 @@ input:checked+.slider:before{transform:translateX(18px);}
 ::placeholder{color:#5c6276;}
 .flex-between{display:flex;justify-content:space-between;align-items:center;}
 .tag{font-size:.7rem;padding:1px 7px;border-radius:7px;background:var(--panel2);color:var(--muted);}
+#splash{position:fixed;inset:0;z-index:9999;background:#203751;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;transition:opacity .6s ease,visibility .6s ease;}
+#splash.hide{opacity:0;visibility:hidden;pointer-events:none;}
+#splash svg{width:150px;height:150px;filter:drop-shadow(0 12px 28px rgba(0,0,0,.45));}
+#splash .splash-title{color:#fff;margin-top:18px;font-weight:700;font-size:1.15rem;letter-spacing:.3px;
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;}
+#splash .splash-sub{color:#9fb0c7;margin-top:4px;font-size:.85rem;
+  font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;}
 </style>
 </head>
 <body>
+<div id="splash">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+    <path d="M112 0 L400 0 Q512 0 512 112 L512 400 Q512 512 400 512 L112 512 Q0 512 0 400 L0 112 Q0 0 112 0 Z" fill="#203751" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" />
+    <ellipse cx="257" cy="409" rx="151" ry="15" fill="#192c43" />
+    <path d="M172 238 C140 243 133 267 114 264" fill="none" stroke="#192237" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M172 238 C140 243 133 267 114 264" fill="none" stroke="#f6c746" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M340 222 C373 230 381 201 398 174" fill="none" stroke="#192237" stroke-width="23" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M340 222 C373 230 381 201 398 174" fill="none" stroke="#f6c746" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M109 95 L109 396" fill="none" stroke="#192237" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M109 95 L109 396" fill="none" stroke="#e6b951" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" />
+    <ellipse cx="109" cy="88" rx="13" ry="13" fill="#ffcf55" />
+    <path d="M116 117 C178 78 218 143 278 119 C310 106 337 103 358 111 L358 175 C337 167 310 170 278 183 C218 207 178 142 116 181 Z" fill="#252633" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M116 181 C178 142 218 207 278 183 C310 170 337 167 358 175 L358 239 C337 231 310 234 278 247 C218 271 178 206 116 245 Z" fill="#e83f4d" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M116 245 C178 206 218 271 278 247 C310 234 337 231 358 239 L358 303 C337 295 310 298 278 311 C218 335 178 270 116 309 Z" fill="#ffcb45" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M116 117 C178 78 218 143 278 119 C310 106 337 103 358 111 L358 303 C337 295 310 298 278 311 C218 335 178 270 116 309 Z" fill="none" stroke="#192237" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
+    <ellipse cx="205" cy="208" rx="13" ry="8" fill="#ff7980" />
+    <ellipse cx="304" cy="208" rx="13" ry="8" fill="#ff7980" />
+    <ellipse cx="226" cy="192" rx="11" ry="15" fill="#fff5e4" />
+    <ellipse cx="278" cy="190" rx="11" ry="15" fill="#fff5e4" />
+    <ellipse cx="229" cy="194" rx="5" ry="9" fill="#192237" />
+    <ellipse cx="281" cy="192" rx="5" ry="9" fill="#192237" />
+    <ellipse cx="230" cy="190" rx="2" ry="3" fill="#ffffff" />
+    <ellipse cx="282" cy="188" rx="2" ry="3" fill="#ffffff" />
+    <path d="M237 218 Q253 229 270 216 Q268 240 253 240 Q241 239 237 218 Z" fill="#192237" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M246 235 Q255 228 264 234 Q256 244 246 235 Z" fill="#ff727d" stroke="none" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M216 170 Q225 162 236 168" fill="none" stroke="#192237" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M270 166 Q279 160 288 166" fill="none" stroke="#192237" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M103 253 Q94 240 85 245 Q79 250 87 259 Q75 256 73 264 Q71 274 84 279 Q97 287 112 273 Q120 265 115 256 Q112 251 103 253 Z" fill="#fff3da" stroke="#192237" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+    <g>
+      <animateTransform attributeName="transform" type="rotate" values="0 407 180;-18 407 180;16 407 180;-14 407 180;10 407 180;0 407 180;0 407 180" keyTimes="0;0.12;0.24;0.36;0.48;0.60;1" dur="2.8s" repeatCount="indefinite" />
+      <path d="M388 178 C380 167 376 159 377 151 Q379 143 386 148 L396 157 L389 130 Q388 122 395 120 Q402 119 405 129 L411 145 L411 117 Q412 109 420 110 Q426 112 426 121 L426 145 L433 125 Q437 117 443 121 Q450 125 446 135 L438 159 Q434 176 414 185 Q398 192 388 178 Z" fill="#fff3da" stroke="#192237" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M398 160 Q407 155 416 163" fill="none" stroke="#c5a989" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+    </g>
+    <path d="M378 113 Q373 103 376 94" fill="none" stroke="#ffcf55" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M393 103 Q394 91 400 84" fill="none" stroke="#ffcf55" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M450 103 Q460 99 466 91" fill="none" stroke="#ffcf55" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  </svg>
+  <div class="splash-title">Deutsch Trainer</div>
+  <div class="splash-sub">Betöltés...</div>
+</div>
 <div id="app">
   <div class="topbar">
     <h1>🇩🇪 Deutsch Trainer</h1>
@@ -1018,11 +1069,22 @@ function viewStats(){
   `;
 }
 
+/* ---------- splash screen ---------- */
+function hideSplash(){
+  const sp=document.getElementById('splash');
+  if(!sp || sp.classList.contains('hide')) return;
+  sp.classList.add('hide');
+  setTimeout(()=>sp.remove(),650);
+}
+
 /* ---------- init ---------- */
 (function boot(){
   S.speechOk = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
   render();
   initCapabilities();
+  // egy teljes integetés-ciklus (kb. 2.8s) után tűnjön el a nyitóképernyő
+  setTimeout(hideSplash, 2800);
+  document.getElementById('splash')?.addEventListener('click', hideSplash);
 })();
 </script>
 </body>
