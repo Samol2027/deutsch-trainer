@@ -120,6 +120,11 @@ details.catgroup>summary::-webkit-details-marker{display:none;}
 details.catgroup>summary::before{content:"▸";color:var(--muted);transition:.15s;display:inline-block;}
 details.catgroup[open]>summary::before{content:"▾";}
 .catgroup-body{padding:0 0 4px 4px;}
+.catdd{position:absolute;z-index:60;left:0;right:0;top:100%;background:#11131b;border:1px solid var(--border);
+  border-radius:10px;margin-top:4px;max-height:260px;overflow:auto;box-shadow:var(--shadow);}
+.catopt{padding:9px 12px;cursor:pointer;font-size:.88rem;}
+.catopt:hover,.catopt.hl{background:var(--panel2);}
+.catopt-empty{padding:9px 12px;color:var(--muted);font-size:.85rem;}
 #splash{position:fixed;inset:0;z-index:9999;background:#203751;display:flex;flex-direction:column;
   align-items:center;justify-content:center;transition:opacity .6s ease,visibility .6s ease;}
 #splash.hide{opacity:0;visibility:hidden;pointer-events:none;}
@@ -559,9 +564,33 @@ function activeFilterSummary(){
   if(S.filterCat!=="all") parts.push(S.filterCat.includes(' · ')?S.filterCat.split(' · ').slice(1).join(' · '):S.filterCat);
   return parts;
 }
+function bindCategoryCombobox(){
+  const input=el('#catSearchInput'); const dd=el('#catDropdown');
+  if(!input||!dd) return;
+  function renderOptions(filterText){
+    const all=S._lastCatsForWords||["all"];
+    const ft=(filterText||"").toLowerCase().trim();
+    const items = all.filter(c=> c==="all" ? "minden kategória".includes(ft) || ft==="" : c.toLowerCase().includes(ft));
+    dd.innerHTML = items.length
+      ? items.map(c=>`<div class="catopt" data-cat="${esc(c)}">${c==="all"?"Minden kategória":esc(c)}</div>`).join('')
+      : `<div class="catopt-empty">Nincs ilyen kategória</div>`;
+    dd.style.display='block';
+    dd.querySelectorAll('.catopt[data-cat]').forEach(o=>{
+      o.addEventListener('mousedown',ev=>{
+        ev.preventDefault();
+        S.filterCat=o.dataset.cat;
+        render();
+      });
+    });
+  }
+  input.addEventListener('focus',()=>{ input.select(); renderOptions(''); });
+  input.addEventListener('input',()=>{ renderOptions(input.value); });
+  input.addEventListener('blur',()=>{ setTimeout(()=>{ dd.style.display='none'; },150); });
+}
 function viewWords(){
   let base=filterBase();
-  const cats=["all",...new Set(base.map(w=>w.category||"Általános"))];
+  const cats=["all",...new Set(base.map(w=>w.category||"Általános"))].sort((a,b)=>a==="all"?-1:b==="all"?1:a.localeCompare(b,'hu'));
+  S._lastCatsForWords=cats;
   let list=filterFull(base).sort((a,b)=>{
     const ca=a.category||"Általános", cb=b.category||"Általános";
     if(ca!==cb) return ca.localeCompare(cb,'hu');
@@ -597,11 +626,11 @@ function viewWords(){
     <div class="row" style="margin-bottom:10px">
       ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
     </div>
-    <div class="field" style="margin-bottom:0">
+    <div class="field" style="margin-bottom:0;position:relative">
       <label>Kategória</label>
-      <select id="catSelect">
-        ${cats.map(c=>`<option value="${esc(c)}" ${S.filterCat===c?'selected':''}>${c==="all"?"Minden kategória":esc(c)}</option>`).join('')}
-      </select>
+      <input type="text" id="catSearchInput" placeholder="Keresés kategóriák közt..." autocomplete="off"
+        value="${S.filterCat==='all'?'':esc(S.filterCat)}">
+      <div id="catDropdown" class="catdd" style="display:none"></div>
     </div>`:''}
   </div>
   <div class="card">
@@ -949,7 +978,7 @@ function bindViewEvents(){
     el('#searchBox')?.addEventListener('input',e=>{S.search=e.target.value;render();});
     el('#toggleWordFilters')?.addEventListener('click',()=>{S.showWordFilters=!S.showWordFilters;render();});
     el('#clearWordFilters')?.addEventListener('click',()=>{S.filterLevel="all";S.filterType="all";S.filterCat="all";render();});
-    el('#catSelect')?.addEventListener('change',e=>{S.filterCat=e.target.value;render();});
+    bindCategoryCombobox();
     v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;S.filterCat="all";render();}));
     v.querySelectorAll('[data-flvl]').forEach(p=>p.addEventListener('click',()=>{S.filterLevel=p.dataset.flvl;S.filterCat="all";render();}));
     v.querySelectorAll('details.catgroup').forEach(d=>d.addEventListener('toggle',()=>{
