@@ -100,6 +100,19 @@ input:checked+.slider:before{transform:translateX(18px);}
 ::placeholder{color:#5c6276;}
 .flex-between{display:flex;justify-content:space-between;align-items:center;}
 .tag{font-size:.7rem;padding:1px 7px;border-radius:7px;background:var(--panel2);color:var(--muted);}
+.flashcard-wrap{perspective:1200px;margin:16px auto;max-width:440px;}
+.flashcard{position:relative;width:100%;height:280px;cursor:pointer;}
+.flashcard-inner{position:relative;width:100%;height:100%;transition:transform .5s cubic-bezier(.4,.2,.2,1);transform-style:preserve-3d;}
+.flashcard.flipped .flashcard-inner{transform:rotateY(180deg);}
+.flashcard-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:20px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center;border:1px solid var(--border);box-shadow:var(--shadow);}
+.flashcard-front{background:var(--panel2);}
+.flashcard-back{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;transform:rotateY(180deg);}
+.fc-term{font-size:1.7rem;font-weight:800;}
+.fc-sub{margin-top:8px;font-size:.85rem;opacity:.85;}
+.fc-tag{position:absolute;top:12px;left:14px;font-size:.7rem;opacity:.75;}
+.fc-example{margin-top:10px;font-size:.85rem;font-style:italic;opacity:.9;}
+.cardnav{display:flex;justify-content:center;gap:10px;margin-top:14px;}
 #splash{position:fixed;inset:0;z-index:9999;background:#203751;display:flex;flex-direction:column;
   align-items:center;justify-content:center;transition:opacity .6s ease,visibility .6s ease;}
 #splash.hide{opacity:0;visibility:hidden;pointer-events:none;}
@@ -161,6 +174,7 @@ input:checked+.slider:before{transform:translateX(18px);}
 <nav class="tabs">
   <button data-tab="home"><span class="ico">🏠</span>Kezdőlap</button>
   <button data-tab="words"><span class="ico">📚</span>Szavak</button>
+  <button data-tab="cards"><span class="ico">🗂️</span>Kártyák</button>
   <button data-tab="study"><span class="ico">🎯</span>Gyakorlás</button>
   <button data-tab="stats"><span class="ico">📊</span>Statisztika</button>
 </nav>
@@ -196,6 +210,8 @@ const S={
   words:[], meta:null, db:null, sample:null, tts:null, user:null,
   speechOk:false, view:"home", filterCat:"all", filterType:"all", filterLevel:"all", search:"",
   session:null, editing:null,
+  direction:"random", // "random" | "de-hu" | "hu-de"
+  cardIdx:0, cardFlipped:false, cardOrder:null,
   voice:{ meaning:false, artikel:false, plural:false, rektion:false, sentence:false, speaking:true, onlyVoice:false }
 };
 const LS_WORDS="dt_words_v1", LS_META="dt_meta_v1";
@@ -463,6 +479,7 @@ function render(){
   const v = el('#view');
   if(S.view==="home") v.innerHTML = viewHome();
   else if(S.view==="words") v.innerHTML = viewWords();
+  else if(S.view==="cards") v.innerHTML = viewCards();
   else if(S.view==="study") v.innerHTML = S.session ? viewSession() : viewStudyHome();
   else if(S.view==="stats") v.innerHTML = viewStats();
   bindViewEvents();
@@ -513,19 +530,25 @@ function wordLevel(w){
   const m=c.match(/^(A1|A2|B1)\b/);
   return m?m[1]:null;
 }
-function viewWords(){
-  const RENDER_LIMIT=200;
-  let base=S.words.filter(w=>{
+function filterBase(){
+  return S.words.filter(w=>{
     if(S.filterLevel!=="all" && wordLevel(w)!==S.filterLevel) return false;
     if(S.filterType!=="all" && w.type!==S.filterType) return false;
     return true;
   });
-  const cats=["all",...new Set(base.map(w=>w.category||"Általános"))].slice(0,41);
-  let list=base.filter(w=>{
+}
+function filterFull(base){
+  return base.filter(w=>{
     if(S.filterCat!=="all" && (w.category||"Általános")!==S.filterCat) return false;
     if(S.search && !(w.term+' '+w.meaning+' '+(w.category||'')).toLowerCase().includes(S.search.toLowerCase())) return false;
     return true;
-  }).sort((a,b)=>b.createdAt-a.createdAt);
+  });
+}
+function viewWords(){
+  const RENDER_LIMIT=200;
+  let base=filterBase();
+  const cats=["all",...new Set(base.map(w=>w.category||"Általános"))].slice(0,41);
+  let list=filterFull(base).sort((a,b)=>b.createdAt-a.createdAt);
   const totalFound=list.length;
   list=list.slice(0,RENDER_LIMIT);
 
@@ -572,6 +595,74 @@ function wordRow(w){
     </div>
   </div>`;
 }
+
+/* ---------- KÁRTYÁK (flip flashcards) ---------- */
+function viewCards(){
+  let base=filterFull(filterBase());
+  if(!S.cardOrder) S.cardOrder="asis";
+  let list = base.slice();
+  if(S.cardOrder==="shuffle"){
+    // stable shuffle seeded by nothing special — just shuffle once per explicit action, reuse S._cardShuffled
+    list = S._cardShuffleList && S._cardShuffleBaseLen===base.length ? S._cardShuffleList : list.sort(()=>Math.random()-0.5);
+    S._cardShuffleList=list; S._cardShuffleBaseLen=base.length;
+  }
+  if(list.length===0){
+    return `<div class="card">
+      <div class="row" style="margin-bottom:6px">
+        ${["all","A1","A2","B1"].map(l=>`<span class="pill ${S.filterLevel===l?'active':''}" data-flvl="${l}">${l==="all"?"Minden szint":l}</span>`).join('')}
+      </div>
+    </div>
+    <div class="empty">Nincs ennek a szűrésnek megfelelő szó. Módosítsd a szűrést, vagy adj hozzá szavakat!</div>`;
+  }
+  if(S.cardIdx>=list.length) S.cardIdx=0;
+  if(S.cardIdx<0) S.cardIdx=list.length-1;
+  S._cardCurrentList=list;
+  const w=list[S.cardIdx];
+  const deToHu = S.direction==="hu-de" ? false : true; // which side is the FRONT: true = német elöl
+  const deSide = `<div class="fc-term">${esc(w.artikel?w.artikel+' '+w.term:w.term)}</div>${w.example?`<div class="fc-example">„${esc(w.example)}”</div>`:''}`;
+  const huSide = `<div class="fc-term">${esc(w.meaning)}</div>`;
+  const frontHtml = deToHu ? deSide : huSide;
+  const backHtml = deToHu ? huSide : deSide;
+  return `
+  <div class="card">
+    <div class="row" style="margin-bottom:6px">
+      ${["all","A1","A2","B1"].map(l=>`<span class="pill ${S.filterLevel===l?'active':''}" data-flvl="${l}">${l==="all"?"Minden szint":l}</span>`).join('')}
+    </div>
+    <div class="row" style="margin-bottom:6px">
+      ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
+    </div>
+    <div class="row flex-between">
+      <div class="row">
+        <span class="pill ${S.direction==='random'?'active':''}" data-dir="random">🔀 Vegyes</span>
+        <span class="pill ${S.direction==='de-hu'?'active':''}" data-dir="de-hu">DE → HU</span>
+        <span class="pill ${S.direction==='hu-de'?'active':''}" data-dir="hu-de">HU → DE</span>
+      </div>
+      <span class="muted small">${S.cardIdx+1} / ${list.length}</span>
+    </div>
+  </div>
+  <div class="flashcard-wrap">
+    <div class="flashcard ${S.cardFlipped?'flipped':''}" id="flashcard">
+      <div class="flashcard-inner">
+        <div class="flashcard-face flashcard-front">
+          <span class="fc-tag">${TYPE_LABELS[w.type]||''}</span>
+          ${frontHtml}
+        </div>
+        <div class="flashcard-face flashcard-back">
+          <span class="fc-tag">${esc(w.category||'')}</span>
+          ${backHtml}
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="cardnav">
+    <button id="cardPrev">⬅️ Előző</button>
+    <button id="cardSpeak" class="spk">🔊</button>
+    <button id="cardShuffle">🔀 Keverés</button>
+    <button id="cardNext">Következő ➡️</button>
+  </div>
+  `;
+}
+
 function openWordForm(word){
   S.editing = word || blankWord();
   const w=S.editing;
@@ -823,11 +914,24 @@ function bindViewEvents(){
     el('#startSession')?.addEventListener('click',startSession);
     v.querySelectorAll('[data-mode]').forEach(p=>p.addEventListener('click',()=>{S.studyMode=p.dataset.mode; render();}));
     v.querySelectorAll('[data-slvl]').forEach(p=>p.addEventListener('click',()=>{S.studyLevel=p.dataset.slvl; render();}));
+    v.querySelectorAll('[data-dir]').forEach(p=>p.addEventListener('click',()=>{S.direction=p.dataset.dir; render();}));
     v.querySelectorAll('.vtoggle').forEach(t=>t.addEventListener('change',e=>{
       S.voice[t.dataset.k]=e.target.checked; render();
     }));
   }
   if(S.view==="study" && S.session){ bindSessionEvents(); }
+  if(S.view==="cards"){
+    v.querySelectorAll('[data-flvl]').forEach(p=>p.addEventListener('click',()=>{S.filterLevel=p.dataset.flvl;S.cardIdx=0;S.cardFlipped=false;S._cardShuffleList=null;render();}));
+    v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;S.cardIdx=0;S.cardFlipped=false;S._cardShuffleList=null;render();}));
+    v.querySelectorAll('[data-dir]').forEach(p=>p.addEventListener('click',()=>{S.direction=p.dataset.dir;S.cardFlipped=false;render();}));
+    el('#flashcard')?.addEventListener('click',()=>{S.cardFlipped=!S.cardFlipped;render();});
+    el('#cardPrev')?.addEventListener('click',()=>{S.cardIdx--;S.cardFlipped=false;render();});
+    el('#cardNext')?.addEventListener('click',()=>{S.cardIdx++;S.cardFlipped=false;render();});
+    el('#cardShuffle')?.addEventListener('click',()=>{S.cardOrder="shuffle";S._cardShuffleList=null;S.cardIdx=0;S.cardFlipped=false;render();});
+    el('#cardSpeak')?.addEventListener('click',()=>{
+      const w=(S._cardCurrentList||[])[S.cardIdx]; if(w) speak(w.artikel?`${w.artikel} ${w.term}`:w.term);
+    });
+  }
 }
 
 /* ---------- STUDY HOME ---------- */
@@ -852,6 +956,14 @@ function viewStudyHome(){
     <h3>Szint</h3>
     <div class="row">
       ${["all","A1","A2","B1"].map(l=>`<span class="pill ${S.studyLevel===l?'active':''}" data-slvl="${l}">${l==="all"?"Minden szint":l}</span>`).join('')}
+    </div>
+  </div>
+  <div class="card">
+    <h3>Fordítási irány (Klasszikus kártya / Kombinált módban)</h3>
+    <div class="row">
+      <span class="pill ${S.direction==='random'?'active':''}" data-dir="random">🔀 Vegyes (véletlen)</span>
+      <span class="pill ${S.direction==='de-hu'?'active':''}" data-dir="de-hu">🇩🇪 → 🇭🇺 Német→Magyar</span>
+      <span class="pill ${S.direction==='hu-de'?'active':''}" data-dir="hu-de">🇭🇺 → 🇩🇪 Magyar→Német</span>
     </div>
   </div>
   <div class="card">
@@ -939,7 +1051,7 @@ function viewSession(){
   const item=s.queue[s.idx];
   const pct=Math.round(100*s.idx/s.queue.length);
   let body="";
-  if(item.mode==="meaning") body=taskMeaning(item.word);
+  if(item.mode==="meaning") body=taskMeaning(item);
   else if(item.mode==="artikel") body=taskArtikel(item.word);
   else if(item.mode==="plural") body=taskPlural(item.word);
   else if(item.mode==="rektion") body=taskRektion(item.word);
@@ -959,15 +1071,19 @@ function viewSession(){
 }
 function dirHuDe(){ return Math.random()<0.5; } // true = de->hu
 
-function taskMeaning(w){
-  const deToHu = dirHuDe();
+function taskMeaning(item){
+  const w=item.word;
+  if(item.deToHu===undefined){
+    item.deToHu = S.direction==="de-hu" ? true : S.direction==="hu-de" ? false : dirHuDe();
+  }
+  const deToHu=item.deToHu;
   const prompt = deToHu ? (w.artikel?`${w.artikel} ${w.term}`:w.term) : w.meaning;
   const voiceMode = S.voice.meaning;
   return `
     <div class="muted small center">${deToHu?"Mi a jelentése?":"Hogy mondod németül?"}</div>
     <div class="flashword">${esc(prompt)}</div>
     <div class="center"><button class="spk sm" id="sayPrompt">🔊</button></div>
-    ${answerArea("meaning", voiceMode, {de:w.artikel?`${w.artikel} ${w.term}`:w.term, hu:w.meaning, accept: deToHu? w.meaning : (w.artikel?`${w.artikel} ${w.term}`:w.term)})}
+    ${answerArea("meaning", voiceMode, {})}
   `;
 }
 function taskArtikel(w){
@@ -1117,9 +1233,14 @@ function showFeedback(correct, msg){
 }
 function nextAfterDelay(ms){ setTimeout(()=>{ S.session.idx++; S.session.answered=false; render(); }, ms||1200); }
 
-function checkAnswer(mode, word, given){
+function checkAnswer(mode, item, given){
+  const word = item.word || item; // tolerate being called with a plain word too
   let correct=false, correctAnswer="";
-  if(mode==="meaning"){ correctAnswer = word._acceptMeaning || word.meaning; correct = fuzzyEq(given, word._acceptMeaning || word.meaning); }
+  if(mode==="meaning"){
+    const deToHu = item.deToHu!==undefined ? item.deToHu : true;
+    correctAnswer = deToHu ? word.meaning : (word.artikel?`${word.artikel} ${word.term}`:word.term);
+    correct = fuzzyEq(given, correctAnswer);
+  }
   else if(mode==="plural"){ correctAnswer = word.plural; correct = fuzzyEq(given, word.plural); }
   else if(mode==="rektion"){ correctAnswer = word.rektionPrep||''; correct = fuzzyEq(given, word.rektionPrep||''); }
   return {correct, correctAnswer};
@@ -1150,7 +1271,7 @@ function bindSessionEvents(){
   el('#typeSubmit')?.addEventListener('click',()=>{
     const mode=el('#typeSubmit').dataset.mode;
     const given=el('#typeAnswer').value;
-    doCheckAndAdvance(mode,item.word,given);
+    doCheckAndAdvance(mode,item,given);
   });
   el('#typeAnswer')?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ el('#typeSubmit').click(); } });
   el('#micAnswer')?.addEventListener('click',(e)=>{
@@ -1159,7 +1280,7 @@ function bindSessionEvents(){
     listenOnce(text=>{
       btn.classList.remove('live');
       el('#heardText')?.insertAdjacentHTML('beforeend',`<br>Felismerve: „${esc(text)}”`);
-      doCheckAndAdvance(mode,item.word,text);
+      doCheckAndAdvance(mode,item,text);
     }, err=>{
       btn.classList.remove('live');
       toast("A mikrofon nem elérhető — váltás gépelésre.","warn");
@@ -1168,10 +1289,10 @@ function bindSessionEvents(){
     });
   });
 
-  function doCheckAndAdvance(mode,word,given){
-    const r=checkAnswer(mode,word,given);
+  function doCheckAndAdvance(mode,item2,given){
+    const r=checkAnswer(mode,item2,given);
     showFeedback(r.correct, r.correct? "Helyes!" : `Helyes válasz: ${r.correctAnswer}`);
-    finish(r.correct, mode, word);
+    finish(r.correct, mode, item2.word);
     nextAfterDelay(1400);
   }
 
