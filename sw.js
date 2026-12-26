@@ -1,5 +1,5 @@
-const CACHE = "deutsch-trainer-v1";
-const CORE = ["./", "./index.html", "./icon.png", "./icon.svg", "./manifest.json"];
+const CACHE = "deutsch-trainer-v2";
+const CORE = ["./", "./index.html", "./icon.png", "./icon.svg", "./manifest.json", "./words-seed.json"];
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();

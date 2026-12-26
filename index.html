@@ -194,10 +194,15 @@ const TYPE_LABELS={noun:"Főnév",verb:"Ige",adjective:"Melléknév",adverb:"Hat
 
 const S={
   words:[], meta:null, db:null, sample:null, tts:null, user:null,
-  speechOk:false, view:"home", filterCat:"all", filterType:"all", search:"",
+  speechOk:false, view:"home", filterCat:"all", filterType:"all", filterLevel:"all", search:"",
   session:null, editing:null,
   voice:{ meaning:false, artikel:false, plural:false, rektion:false, sentence:false, speaking:true, onlyVoice:false }
 };
+const LS_WORDS="dt_words_v1", LS_META="dt_meta_v1";
+function lsLoadWords(){ try{ return JSON.parse(localStorage.getItem(LS_WORDS)||"[]"); }catch(e){ return []; } }
+function lsSaveWords(){ try{ localStorage.setItem(LS_WORDS, JSON.stringify(S.words)); }catch(e){ console.warn("localStorage save failed",e); } }
+function lsLoadMeta(){ try{ const v=localStorage.getItem(LS_META); return v?JSON.parse(v):null; }catch(e){ return null; } }
+function lsSaveMeta(){ try{ localStorage.setItem(LS_META, JSON.stringify(S.meta)); }catch(e){} }
 
 function uid(){return (crypto.randomUUID?crypto.randomUUID():'id'+Date.now()+Math.random().toString(16).slice(2));}
 function todayStr(){return new Date().toISOString().slice(0,10);}
@@ -240,11 +245,11 @@ function artikelHint(term){
   return `💡 Tipp: ${rule}. Javasolt névelő: <b>${g}</b>`;
 }
 
-/* ================= DB réteg ================= */
+/* ================= DB réteg (db képesség, ha elérhető; egyébként localStorage) ================= */
 async function initCapabilities(){
-  try{ S.db = await claude.use("db"); }catch(e){ S.db=null; }
-  try{ S.sample = await claude.use("sample"); }catch(e){ S.sample=null; }
-  try{ S.tts = await claude.use("tts"); }catch(e){ S.tts=null; }
+  try{ S.db = (typeof claude!=="undefined") ? await claude.use("db") : null; }catch(e){ S.db=null; }
+  try{ S.sample = (typeof claude!=="undefined") ? await claude.use("sample") : null; }catch(e){ S.sample=null; }
+  try{ S.tts = (typeof claude!=="undefined") ? await claude.use("tts") : null; }catch(e){ S.tts=null; }
   if(S.db){
     try{
       const col=S.db.collection("words");
@@ -259,9 +264,11 @@ async function initCapabilities(){
       if(!doc || !doc.exists){ await S.db.doc("meta/state").set(S.meta); }
     }catch(e){ S.meta=defaultMeta(); }
   } else {
-    S.meta = defaultMeta();
-    toast("Nincs felhőbeli mentés ebben a nézetben – a szavak csak ebben a munkamenetben maradnak meg.","warn");
+    // Nincs felhőbeli "db" képesség (pl. GitHub Pages-en) -> böngészős localStorage
+    S.words = lsLoadWords();
+    S.meta = lsLoadMeta() || defaultMeta();
   }
+  await maybeSeed();
   render();
 }
 async function saveWord(w){
@@ -270,13 +277,43 @@ async function saveWord(w){
   }
   const idx=S.words.findIndex(x=>x.id===w.id);
   if(idx>=0) S.words[idx]=w; else S.words.push(w);
+  lsSaveWords();
 }
 async function deleteWordDoc(id){
   if(S.db){ try{ await S.db.doc("words/"+id).delete(); }catch(e){console.warn(e);} }
   S.words = S.words.filter(x=>x.id!==id);
+  if(!S.db) lsSaveWords();
 }
 async function saveMeta(){
   if(S.db){ try{ await S.db.doc("meta/state").set(S.meta); }catch(e){console.warn(e);} }
+  else lsSaveMeta();
+}
+
+/* ================= Előre betöltött A1/A2/B1 szólista (egyszeri import) ================= */
+async function maybeSeed(){
+  if(S.meta.seeded) return;
+  try{
+    const resp = await fetch('words-seed.json');
+    if(!resp.ok) throw new Error('seed fetch failed: '+resp.status);
+    const seed = await resp.json();
+    const now = Date.now();
+    seed.forEach(w=>{ w.createdAt=now; w.srs=w.srs||{}; w.srs.due=now; });
+    if(S.db){
+      const CHUNK=15;
+      for(let i=0;i<seed.length;i+=CHUNK){
+        const batch=seed.slice(i,i+CHUNK);
+        await Promise.all(batch.map(w=>S.db.doc("words/"+w.id).set(w).catch(()=>{})));
+      }
+    } else {
+      S.words = S.words.concat(seed);
+      lsSaveWords();
+    }
+    S.meta.seeded = true;
+    await saveMeta();
+    toast(`${seed.length} szó betöltve az A1/A2/B1 szólistákból! 🎉`,"ok");
+  }catch(e){
+    console.warn("Szólista-import nem sikerült:", e);
+  }
 }
 function bumpDaily(){
   const t=todayStr();
@@ -471,20 +508,35 @@ function viewHome(){
 }
 
 /* ---------- WORDS ---------- */
+function wordLevel(w){
+  const c=w.category||"";
+  const m=c.match(/^(A1|A2|B1)\b/);
+  return m?m[1]:null;
+}
 function viewWords(){
-  const cats=["all",...new Set(S.words.map(w=>w.category||"Általános"))];
-  let list=S.words.filter(w=>{
-    if(S.filterCat!=="all" && (w.category||"Általános")!==S.filterCat) return false;
+  const RENDER_LIMIT=200;
+  let base=S.words.filter(w=>{
+    if(S.filterLevel!=="all" && wordLevel(w)!==S.filterLevel) return false;
     if(S.filterType!=="all" && w.type!==S.filterType) return false;
-    if(S.search && !(w.term+' '+w.meaning).toLowerCase().includes(S.search.toLowerCase())) return false;
+    return true;
+  });
+  const cats=["all",...new Set(base.map(w=>w.category||"Általános"))].slice(0,41);
+  let list=base.filter(w=>{
+    if(S.filterCat!=="all" && (w.category||"Általános")!==S.filterCat) return false;
+    if(S.search && !(w.term+' '+w.meaning+' '+(w.category||'')).toLowerCase().includes(S.search.toLowerCase())) return false;
     return true;
   }).sort((a,b)=>b.createdAt-a.createdAt);
+  const totalFound=list.length;
+  list=list.slice(0,RENDER_LIMIT);
 
   return `
   <div class="card">
     <div class="row" style="margin-bottom:8px">
-      <input type="text" id="searchBox" placeholder="Keresés..." value="${esc(S.search)}" class="grow">
+      <input type="text" id="searchBox" placeholder="Keresés (szó, jelentés, kategória)..." value="${esc(S.search)}" class="grow">
       <button class="primary" id="addWordBtn">➕ Új szó</button>
+    </div>
+    <div class="row" style="margin-bottom:6px">
+      ${["all","A1","A2","B1"].map(l=>`<span class="pill ${S.filterLevel===l?'active':''}" data-flvl="${l}">${l==="all"?"Minden szint":l}</span>`).join('')}
     </div>
     <div class="row" style="margin-bottom:6px">
       ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
@@ -494,6 +546,7 @@ function viewWords(){
     </div>
   </div>
   <div class="card">
+    <div class="muted small" style="margin-bottom:6px">${totalFound} szó megfelel a szűrésnek${totalFound>RENDER_LIMIT?` — az első ${RENDER_LIMIT} jelenik meg (szűkítsd a keresést/szűrőt a többihez)`:''}</div>
     ${list.length? list.map(w=>wordRow(w)).join('') : `<div class="empty">Nincs találat.</div>`}
   </div>`;
 }
@@ -757,7 +810,8 @@ function bindViewEvents(){
     el('#addWordBtn')?.addEventListener('click',()=>openWordForm());
     el('#searchBox')?.addEventListener('input',e=>{S.search=e.target.value;render();});
     v.querySelectorAll('[data-fc]').forEach(p=>p.addEventListener('click',()=>{S.filterCat=p.dataset.fc;render();}));
-    v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;render();}));
+    v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;S.filterCat="all";render();}));
+    v.querySelectorAll('[data-flvl]').forEach(p=>p.addEventListener('click',()=>{S.filterLevel=p.dataset.flvl;S.filterCat="all";render();}));
     v.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{
       const w=S.words.find(x=>x.id===b.dataset.edit); openWordForm(w);
     }));
@@ -768,6 +822,7 @@ function bindViewEvents(){
   if(S.view==="study" && !S.session){
     el('#startSession')?.addEventListener('click',startSession);
     v.querySelectorAll('[data-mode]').forEach(p=>p.addEventListener('click',()=>{S.studyMode=p.dataset.mode; render();}));
+    v.querySelectorAll('[data-slvl]').forEach(p=>p.addEventListener('click',()=>{S.studyLevel=p.dataset.slvl; render();}));
     v.querySelectorAll('.vtoggle').forEach(t=>t.addEventListener('change',e=>{
       S.voice[t.dataset.k]=e.target.checked; render();
     }));
@@ -789,8 +844,16 @@ const MODES=[
 ];
 function viewStudyHome(){
   if(!S.studyMode) S.studyMode="combo";
-  const due=S.words.filter(w=>(w.srs?.due||0)<=Date.now());
+  if(!S.studyLevel) S.studyLevel="all";
+  const pool = S.studyLevel==="all" ? S.words : S.words.filter(w=>wordLevel(w)===S.studyLevel);
+  const due=pool.filter(w=>(w.srs?.due||0)<=Date.now());
   return `
+  <div class="card">
+    <h3>Szint</h3>
+    <div class="row">
+      ${["all","A1","A2","B1"].map(l=>`<span class="pill ${S.studyLevel===l?'active':''}" data-slvl="${l}">${l==="all"?"Minden szint":l}</span>`).join('')}
+    </div>
+  </div>
   <div class="card">
     <h2>Válassz gyakorlási módot</h2>
     ${MODES.map(m=>`<div class="pill ${S.studyMode===m.k?'active':''}" data-mode="${m.k}" style="display:block;margin-bottom:8px;padding:10px 14px">
@@ -806,9 +869,9 @@ function viewStudyHome(){
     <div class="muted small">A kapcsoló bekapcsolt állapotban hangos választ kér gépelés helyett (ha a mikrofon elérhető).</div>
   </div>
   <div class="card center">
-    <div class="muted small" style="margin-bottom:8px">${S.words.length} szó összesen · ${due.length} esedékes</div>
-    <button class="primary" id="startSession" style="width:100%;padding:14px" ${S.words.length?'':'disabled'}>▶️ Gyakorlás indítása</button>
-    ${S.words.length?'':'<div class="muted small" style="margin-top:8px">Adj hozzá legalább egy szót a „Szavak” fülön!</div>'}
+    <div class="muted small" style="margin-bottom:8px">${pool.length} szó a kiválasztott szinten · ${due.length} esedékes</div>
+    <button class="primary" id="startSession" style="width:100%;padding:14px" ${pool.length?'':'disabled'}>▶️ Gyakorlás indítása</button>
+    ${pool.length?'':'<div class="muted small" style="margin-top:8px">Ezen a szinten még nincs szó — válassz másik szintet, vagy adj hozzá szavakat!</div>'}
   </div>`;
 }
 
@@ -821,7 +884,8 @@ function eligibleModesForWord(w){
   return ["meaning", w.example?"sentence":null].filter(Boolean);
 }
 function buildQueue(mode,count){
-  let pool = S.words.slice();
+  const lvl=S.studyLevel||"all";
+  let pool = lvl==="all" ? S.words.slice() : S.words.filter(w=>wordLevel(w)===lvl);
   if(pool.length===0) return [];
   // prioritize due words
   pool.sort((a,b)=>(a.srs?.due||0)-(b.srs?.due||0));
@@ -842,7 +906,7 @@ function buildQueue(mode,count){
     queue.push({word:w, mode:m});
   }
   if(mode==="minimal"){
-    const verbs=S.words.filter(w=>w.type==="verb"&&w.rektionCase);
+    const verbs=pool.filter(w=>w.type==="verb"&&w.rektionCase);
     const pairs=[];
     for(let i=0;i<verbs.length;i++) for(let j=i+1;j<verbs.length;j++){
       if(verbs[i].rektionCase!==verbs[j].rektionCase){ pairs.push([verbs[i],verbs[j]]); }
@@ -1221,10 +1285,13 @@ function viewStats(){
   S.words.forEach(w=>{ modes.forEach(m=>{ const s=w.modeStats?.[m]; if(s){ sums[m].c+=s.c; sums[m].w+=s.w; } }); });
   const leeches=S.words.filter(isLeech);
   const labelHu={meaning:"Jelentés",artikel:"Névelő",plural:"Többes szám",rektion:"Vonzat",komparativ:"Fokozás",sentence:"Mondatalkotás",speaking:"Beszéd",minimal:"Minimálpár"};
+  const levelCounts={A1:0,A2:0,B1:0,egyéb:0};
+  S.words.forEach(w=>{ const l=wordLevel(w); levelCounts[l||'egyéb']=(levelCounts[l||'egyéb']||0)+1; });
   return `
   <div class="card">
     <h2>📊 Áttekintés</h2>
     <div class="statrow"><span>Szavak száma</span><b>${total}</b></div>
+    <div class="statrow"><span>A1 / A2 / B1 / egyéb</span><b>${levelCounts.A1} / ${levelCounts.A2} / ${levelCounts.B1} / ${levelCounts['egyéb']}</b></div>
     <div class="statrow"><span>Összes ismétlés</span><b>${S.meta?.totalReviews||0}</b></div>
     <div class="statrow"><span>Sorozat (streak)</span><b>${S.meta?.streak||0} nap</b></div>
     <div class="statrow"><span>Makacs hibák (leech)</span><b>${leeches.length}</b></div>
