@@ -683,10 +683,10 @@ function viewWords(){
       </div>
     </details>
   </div>
-  <div class="card">
+  ${filtersActive || S.search ? `<div class="card">
     <div class="muted small" style="margin-bottom:8px">${totalFound} szó</div>
     ${list.length? list.map(w=>wordRow(w)).join('') : `<div class="empty">Nincs találat.</div>`}
-  </div>`;
+  </div>` : `<div class="empty">Keress rá egy szóra, vagy válassz szűrőt a szavak megtekintéséhez.</div>`}`;
 }
 function wordRow(w){
   const badge = w.type==="noun" && w.artikel ? `<span class="badge b-${w.artikel}">${w.artikel}</span>` : `<span class="badge b-cat">${TYPE_LABELS[w.type]||'Egyéb'}</span>`;
