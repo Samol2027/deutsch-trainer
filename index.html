@@ -564,33 +564,20 @@ function activeFilterSummary(){
   if(S.filterCat!=="all") parts.push(S.filterCat.includes(' · ')?S.filterCat.split(' · ').slice(1).join(' · '):S.filterCat);
   return parts;
 }
-function bindCategoryCombobox(){
-  const input=el('#catSearchInput'); const dd=el('#catDropdown');
-  if(!input||!dd) return;
-  function renderOptions(filterText){
-    const all=S._lastCatsForWords||["all"];
-    const ft=(filterText||"").toLowerCase().trim();
-    const items = all.filter(c=> c==="all" ? "minden kategória".includes(ft) || ft==="" : c.toLowerCase().includes(ft));
-    dd.innerHTML = items.length
-      ? items.map(c=>`<div class="catopt" data-cat="${esc(c)}">${c==="all"?"Minden kategória":esc(c)}</div>`).join('')
-      : `<div class="catopt-empty">Nincs ilyen kategória</div>`;
-    dd.style.display='block';
-    dd.querySelectorAll('.catopt[data-cat]').forEach(o=>{
-      o.addEventListener('mousedown',ev=>{
-        ev.preventDefault();
-        S.filterCat=o.dataset.cat;
-        render();
-      });
-    });
-  }
-  input.addEventListener('focus',()=>{ input.select(); renderOptions(''); });
-  input.addEventListener('input',()=>{ renderOptions(input.value); });
-  input.addEventListener('blur',()=>{ setTimeout(()=>{ dd.style.display='none'; },150); });
+function stripLevelPrefix(cat,lvl){
+  const p=lvl+' · ';
+  return cat.startsWith(p) ? cat.slice(p.length) : cat;
 }
 function viewWords(){
   let base=filterBase();
   const cats=["all",...new Set(base.map(w=>w.category||"Általános"))].sort((a,b)=>a==="all"?-1:b==="all"?1:a.localeCompare(b,'hu'));
   S._lastCatsForWords=cats;
+  const byType = S.filterType==="all" ? S.words : S.words.filter(w=>w.type===S.filterType);
+  const lvlCats={};
+  ["A1","A2","B1"].forEach(lvl=>{
+    lvlCats[lvl]=[...new Set(byType.filter(w=>wordLevel(w)===lvl).map(w=>w.category||"Általános"))].sort((a,b)=>a.localeCompare(b,'hu'));
+  });
+  S._lvlCats=lvlCats;
   let list=filterFull(base).sort((a,b)=>{
     const ca=a.category||"Általános", cb=b.category||"Általános";
     if(ca!==cb) return ca.localeCompare(cb,'hu');
@@ -620,17 +607,21 @@ function viewWords(){
       ${summary.length?`<button class="sm ghost" id="clearWordFilters">✕ Törlés</button>`:''}
     </div>
     ${S.showWordFilters?`
-    <div class="row" style="margin-top:10px;margin-bottom:6px">
-      ${["all","A1","A2","B1"].map(l=>`<span class="pill ${S.filterLevel===l?'active':''}" data-flvl="${l}">${l==="all"?"Minden szint":l}</span>`).join('')}
-    </div>
-    <div class="row" style="margin-bottom:10px">
+    <div class="row" style="margin-top:10px;margin-bottom:10px">
       ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
     </div>
-    <div class="field" style="margin-bottom:0;position:relative">
-      <label>Kategória</label>
-      <input type="text" id="catSearchInput" placeholder="Keresés kategóriák közt..." autocomplete="off"
-        value="${S.filterCat==='all'?'':esc(S.filterCat)}">
-      <div id="catDropdown" class="catdd" style="display:none"></div>
+    <div class="field" style="margin-bottom:0">
+      <label>Kategória szintenként</label>
+      <div class="grid3" style="grid-template-columns:1fr 1fr 1fr">
+        ${["A1","A2","B1"].map(lvl=>{
+          const opts=lvlCats[lvl]||[];
+          const selected = S.filterLevel===lvl ? S.filterCat : "all";
+          return `<select data-lvlsel="${lvl}">
+            <option value="all" ${selected==='all'?'selected':''}>${lvl} – mind</option>
+            ${opts.map(c=>`<option value="${esc(c)}" ${selected===c?'selected':''}>${esc(stripLevelPrefix(c,lvl))}</option>`).join('')}
+          </select>`;
+        }).join('')}
+      </div>
     </div>`:''}
   </div>
   <div class="card">
@@ -978,9 +969,12 @@ function bindViewEvents(){
     el('#searchBox')?.addEventListener('input',e=>{S.search=e.target.value;render();});
     el('#toggleWordFilters')?.addEventListener('click',()=>{S.showWordFilters=!S.showWordFilters;render();});
     el('#clearWordFilters')?.addEventListener('click',()=>{S.filterLevel="all";S.filterType="all";S.filterCat="all";render();});
-    bindCategoryCombobox();
-    v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;S.filterCat="all";render();}));
-    v.querySelectorAll('[data-flvl]').forEach(p=>p.addEventListener('click',()=>{S.filterLevel=p.dataset.flvl;S.filterCat="all";render();}));
+    v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;S.filterCat="all";S.filterLevel="all";render();}));
+    v.querySelectorAll('[data-lvlsel]').forEach(sel=>sel.addEventListener('change',()=>{
+      S.filterLevel=sel.dataset.lvlsel;
+      S.filterCat=sel.value;
+      render();
+    }));
     v.querySelectorAll('details.catgroup').forEach(d=>d.addEventListener('toggle',()=>{
       if(d.open) S.openCats.add(d.dataset.cat); else S.openCats.delete(d.dataset.cat);
     }));
