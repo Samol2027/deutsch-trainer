@@ -58,6 +58,12 @@ nav.tabs{position:fixed;bottom:0;left:0;right:0;background:#12141c;border-top:1p
 nav.tabs button{flex:1;background:none;border:none;border-radius:0;padding:10px 4px;color:var(--muted);font-size:.72rem;}
 nav.tabs button.active{color:var(--accent);font-weight:700;}
 nav.tabs .ico{font-size:1.25rem;display:block;}
+.fab{position:fixed;right:18px;bottom:76px;width:56px;height:56px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;border:none;
+  font-size:1.5rem;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 6px 18px rgba(0,0,0,.4);z-index:40;padding:0;transition:transform .15s;}
+.fab:active{transform:scale(0.92);}
+.fab.hidden{display:none;}
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;padding-top:4px;}
 .list-item{display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-bottom:1px solid var(--border);gap:8px;}
 .list-item:last-child{border-bottom:none;}
@@ -198,6 +204,7 @@ details.catgroup[open]>summary::before{content:"▾";}
   <button data-tab="study"><span class="ico">🎯</span>Gyakorlás</button>
   <button data-tab="stats"><span class="ico">📊</span>Statisztika</button>
 </nav>
+<button id="fabAddWord" class="fab" title="Új szó felvétele" aria-label="Új szó felvétele">➕</button>
 
 <script>
 /* ============================================================
@@ -518,9 +525,11 @@ function render(){
   else if(S.view==="study") v.innerHTML = S.session ? viewSession() : viewStudyHome();
   else if(S.view==="stats") v.innerHTML = viewStats();
   bindViewEvents();
+  el('#fabAddWord')?.classList.toggle('hidden', !!S.session);
 }
 document.querySelectorAll('nav.tabs button').forEach(b=>b.addEventListener('click',()=>{S.view=b.dataset.tab; S.session=null; render();}));
 el('#helpBtn').addEventListener('click',showHelp);
+el('#fabAddWord').addEventListener('click',()=>openWordForm());
 
 function showHelp(){
   const bg=document.createElement('div'); bg.className='modal-bg';
@@ -591,11 +600,7 @@ function viewHome(){
       </div>`).join('')}
     </div>`;
   })()}
-  <div class="card">
-    <h3>Gyors hozzáadás</h3>
-    <button id="goAdd">➕ Új szó felvétele</button>
-  </div>
-  ${S.words.length===0?`<div class="empty">Még nincs egy szavad sem.<br>Kattints a „Szavak” fülre az első hozzáadásához!</div>`:''}
+  ${S.words.length===0?`<div class="empty">Még nincs egy szavad sem.<br>Az lebegő ➕ gombbal bárhonnan felveheted az elsőt!</div>`:''}
   `;
 }
 
@@ -662,7 +667,6 @@ function viewWords(){
   <div class="card">
     <div class="row" style="margin-bottom:8px">
       <input type="text" id="searchBox" placeholder="Keresés (szó, jelentés, kategória)..." value="${esc(S.search)}" class="grow">
-      <button class="primary" id="addWordBtn">➕ Új szó</button>
     </div>
     <div class="row flex-between">
       <button class="sm" id="toggleWordFilters">⚙️ Szűrők ${S.showWordFilters?'▲':'▼'} ${summary.length?`<span class="tag">${esc(summary.join(' · '))}</span>`:''}</button>
@@ -1024,7 +1028,6 @@ function bindViewEvents(){
   v.querySelectorAll('.spk-btn').forEach(b=>b.addEventListener('click',()=>speak(b.dataset.say)));
   if(S.view==="home"){
     el('#goStudy')?.addEventListener('click',()=>{S.view='study';render();});
-    el('#goAdd')?.addEventListener('click',()=>{S.view='words';render();setTimeout(()=>openWordForm(),50);});
     el('#dailyGoalInput')?.addEventListener('change',e=>{
       let v=parseInt(e.target.value,10);
       if(!v||v<5) v=5; if(v>200) v=200;
@@ -1036,7 +1039,6 @@ function bindViewEvents(){
     }));
   }
   if(S.view==="words"){
-    el('#addWordBtn')?.addEventListener('click',()=>openWordForm());
     el('#searchBox')?.addEventListener('input',e=>{S.search=e.target.value;render();});
     el('#toggleWordFilters')?.addEventListener('click',()=>{S.showWordFilters=!S.showWordFilters;render();});
     el('#clearWordFilters')?.addEventListener('click',()=>{S.filterLevel="all";S.filterType="all";S.filterCat="all";render();});
