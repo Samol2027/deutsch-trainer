@@ -243,7 +243,7 @@ const TYPE_LABELS={noun:"Főnév",verb:"Ige",adjective:"Melléknév",adverb:"Hat
 
 const S={
   words:[], meta:null, db:null, sample:null, tts:null, user:null,
-  speechOk:false, view:"home", filterCat:"all", filterType:"all", filterLevel:"all", search:"",
+  speechOk:false, view:"home", filterCat:"all", filterType:"all", filterLevel:"all", levelSelected:false, search:"",
   session:null, editing:null,
   direction:"random", // "random" | "de-hu" | "hu-de"
   cardIdx:0, cardFlipped:false, cardOrder:null,
@@ -656,6 +656,7 @@ function viewWords(){
   typeDropdowns.forEach(([k])=>{ typeCounts[k]=S.words.filter(w=>w.type===k).length; });
 
   const filtersActive = S.filterLevel!=="all" || S.filterType!=="all";
+  const shouldShowList = filtersActive || S.search || S.levelSelected;
   return `
   <div class="card">
     <input type="text" id="searchBox" placeholder="Keresés (németül vagy magyarul)..." value="${esc(S.search)}">
@@ -683,7 +684,7 @@ function viewWords(){
       </div>
     </details>
   </div>
-  ${filtersActive || S.search ? `<div class="card">
+  ${shouldShowList ? `<div class="card">
     <div class="muted small" style="margin-bottom:8px">${totalFound} szó</div>
     ${list.length? list.map(w=>wordRow(w)).join('') : `<div class="empty">Nincs találat.</div>`}
   </div>` : `<div class="empty">Keress rá egy szóra, vagy válassz szűrőt a szavak megtekintéséhez.</div>`}`;
@@ -1030,10 +1031,14 @@ function bindViewEvents(){
     el('#toggleWordFilters')?.addEventListener('click',()=>{S.showWordFilters=!S.showWordFilters;render();});
     el('#clearWordFilters')?.addEventListener('click',()=>{S.filterLevel="all";S.filterType="all";render();});
     v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;render();}));
-    el('#levelFilterSelect')?.addEventListener('change',e=>{S.filterLevel=e.target.value;S.filterType="all";render();});
+    el('#levelFilterSelect')?.addEventListener('change',e=>{
+      S.filterLevel=e.target.value; S.filterType="all"; S.search=""; S.levelSelected=true; render();
+    });
     v.querySelectorAll('[data-typesel]').forEach(sel=>sel.addEventListener('change',e=>{
       S.filterType = e.target.value || "all";
       S.filterLevel="all";
+      S.search="";
+      S.levelSelected = !!e.target.value;
       render();
     }));
     v.querySelectorAll('details.catgroup:not(.filtergroup)').forEach(d=>d.addEventListener('toggle',()=>{
