@@ -71,6 +71,14 @@ nav.tabs .ico{font-size:1.25rem;display:block;}
 .small{font-size:.85rem;}
 .progress-bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;}
 .progress-bar>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));}
+.weekchart{display:flex;gap:6px;align-items:flex-end;height:72px;margin-top:10px;}
+.weekchart .wcbar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;}
+.weekchart .wcfill{width:100%;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,var(--accent2),var(--accent));min-height:3px;transition:height .3s;}
+.weekchart .wcfill.today{background:linear-gradient(180deg,var(--ok),var(--accent));}
+.weekchart .wclbl{font-size:.68rem;color:var(--muted);margin-top:4px;}
+.weekchart .wcval{font-size:.66rem;color:var(--muted);margin-bottom:2px;}
+.leech-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);gap:8px;}
+.leech-row:last-child{border-bottom:none;}
 .toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#20242f;border:1px solid var(--border);
   padding:10px 18px;border-radius:12px;z-index:200;box-shadow:var(--shadow);font-size:.9rem;max-width:90%;}
 .toast.ok{border-color:var(--ok);color:var(--ok);}
@@ -249,7 +257,7 @@ function blankWord(){
     srs:{due:Date.now(),interval:0,ease:2.3,reps:0,lapses:0},
     modeStats:{meaning:{c:0,w:0},artikel:{c:0,w:0},plural:{c:0,w:0},rektion:{c:0,w:0},sentence:{c:0,w:0},speaking:{c:0,w:0},minimal:{c:0,w:0},komparativ:{c:0,w:0}}};
 }
-function defaultMeta(){return {streak:0,lastDate:null,totalReviews:0,todayDate:todayStr(),todayCount:0,dailyGoal:15};}
+function defaultMeta(){return {streak:0,lastDate:null,totalReviews:0,todayDate:todayStr(),todayCount:0,dailyGoal:15,history:{}};}
 
 /* ---------- Névelő-minta felismerés (heurisztika) ---------- */
 function guessArtikel(term){
@@ -349,12 +357,26 @@ function bumpDaily(){
   if(S.meta.todayDate!==t){ S.meta.todayDate=t; S.meta.todayCount=0; }
   S.meta.todayCount++;
   S.meta.totalReviews=(S.meta.totalReviews||0)+1;
+  S.meta.history = S.meta.history || {};
+  S.meta.history[t] = S.meta.todayCount;
+  const hkeys=Object.keys(S.meta.history).sort();
+  if(hkeys.length>14) hkeys.slice(0,hkeys.length-14).forEach(k=>delete S.meta.history[k]);
   if(S.meta.lastDate!==t){
     const y=new Date(Date.now()-86400000).toISOString().slice(0,10);
     S.meta.streak = (S.meta.lastDate===y)? (S.meta.streak||0)+1 : 1;
     S.meta.lastDate=t;
   }
   saveMeta();
+}
+function last7Days(){
+  const labels=["V","H","K","Sze","Cs","P","Szo"];
+  const days=[];
+  for(let i=6;i>=0;i--){
+    const d=new Date(Date.now()-i*86400000);
+    const key=d.toISOString().slice(0,10);
+    days.push({key, label:labels[d.getDay()], count:(S.meta?.history||{})[key]||0});
+  }
+  return days;
 }
 
 /* ================= SRS (egyszerűsített SM-2) ================= */
@@ -535,6 +557,40 @@ function viewHome(){
     <p class="muted small">Összesen ${due} szó vár gyakorlásra (ez a teljes hátralék — nem kell egy nap alatt végigvenni). Egy gyakorlási kör mindig a napi céloddal megegyező adagot ad, a legrégebb óta esedékes szavakkal kezdve.</p>
     <button class="primary" id="goStudy">🎯 Gyakorlás indítása</button>
   </div>
+  <div class="card">
+    <h3>📊 Heti aktivitás</h3>
+    ${(()=>{
+      const days=last7Days();
+      const maxVal=Math.max(1,goal,...days.map(d=>d.count));
+      return `<div class="weekchart">
+        ${days.map((d,i)=>{
+          const h=Math.round((d.count/maxVal)*100);
+          const isToday=i===days.length-1;
+          return `<div class="wcbar">
+            <div class="wcval">${d.count||''}</div>
+            <div class="wcfill ${isToday?'today':''}" style="height:${d.count?Math.max(h,6):2}%"></div>
+            <div class="wclbl">${d.label}</div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    })()}
+    <p class="muted small" style="margin-top:8px">Az elmúlt 7 nap elvégzett ismétléseinek száma naponta.</p>
+  </div>
+  ${(()=>{
+    const leeches=S.words.filter(isLeech).sort((a,b)=>(b.consecWrong||0)-(a.consecWrong||0)).slice(0,5);
+    if(!leeches.length) return '';
+    return `<div class="card">
+      <h3>⚠️ Nehéz szavak (makacs hibák)</h3>
+      <p class="muted small" style="margin-bottom:6px">Ezeket a szavakat több egymás utáni alkalommal is elrontottad — érdemes egyedi emlékeztetőt (mnemonikát) adni nekik.</p>
+      ${leeches.map(w=>`<div class="leech-row">
+        <div>
+          <div><span class="wordterm">${esc(w.term)}</span> <span class="muted small">— ${esc(w.meaning)}</span></div>
+          <div class="small" style="color:var(--bad)">${w.consecWrong}× egymás után hibás</div>
+        </div>
+        <button class="sm" data-leech="${esc(w.id)}">✏️ Mnemonika</button>
+      </div>`).join('')}
+    </div>`;
+  })()}
   <div class="card">
     <h3>Gyors hozzáadás</h3>
     <button id="goAdd">➕ Új szó felvétele</button>
@@ -974,6 +1030,10 @@ function bindViewEvents(){
       if(!v||v<5) v=5; if(v>200) v=200;
       S.meta.dailyGoal=v; saveMeta(); render();
     });
+    v.querySelectorAll('[data-leech]').forEach(b=>b.addEventListener('click',()=>{
+      const w=S.words.find(x=>x.id===b.dataset.leech);
+      if(w) askMnemonic(w);
+    }));
   }
   if(S.view==="words"){
     el('#addWordBtn')?.addEventListener('click',()=>openWordForm());
