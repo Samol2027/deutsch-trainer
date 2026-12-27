@@ -625,9 +625,14 @@ function filterBase(){
     return true;
   });
 }
+function categoryTopic(cat){ return (cat||'').replace(/^(A1|A2|B1)\s*·\s*/, ''); }
 function filterFull(base){
   return base.filter(w=>{
-    if(S.filterCat!=="all" && (w.category||"Általános")!==S.filterCat) return false;
+    if(S.filterCat!=="all"){
+      if(S.filterCat.startsWith('topic:')){
+        if(categoryTopic(w.category||"Általános")!==S.filterCat.slice(6)) return false;
+      } else if((w.category||"Általános")!==S.filterCat) return false;
+    }
     if(S.search && !(w.term+' '+w.meaning+' '+(w.category||'')).toLowerCase().includes(S.search.toLowerCase())) return false;
     return true;
   });
@@ -636,7 +641,7 @@ function activeFilterSummary(){
   const parts=[];
   if(S.filterLevel!=="all") parts.push(S.filterLevel);
   if(S.filterType!=="all") parts.push(TYPE_LABELS[S.filterType]);
-  if(S.filterCat!=="all") parts.push(S.filterCat.includes(' · ')?S.filterCat.split(' · ').slice(1).join(' · '):S.filterCat);
+  if(S.filterCat!=="all") parts.push(S.filterCat.startsWith('topic:')?S.filterCat.slice(6):(S.filterCat.includes(' · ')?S.filterCat.split(' · ').slice(1).join(' · '):S.filterCat));
   return parts;
 }
 function stripLevelPrefix(cat,lvl){
@@ -648,11 +653,8 @@ function viewWords(){
   const cats=["all",...new Set(base.map(w=>w.category||"Általános"))].sort((a,b)=>a==="all"?-1:b==="all"?1:a.localeCompare(b,'hu'));
   S._lastCatsForWords=cats;
   const byType = S.filterType==="all" ? S.words : S.words.filter(w=>w.type===S.filterType);
-  const lvlCats={};
-  ["A1","A2","B1"].forEach(lvl=>{
-    lvlCats[lvl]=[...new Set(byType.filter(w=>wordLevel(w)===lvl).map(w=>w.category||"Általános"))].sort((a,b)=>a.localeCompare(b,'hu'));
-  });
-  S._lvlCats=lvlCats;
+  const allTopics=[...new Set(byType.map(w=>categoryTopic(w.category||"Általános")))].sort((a,b)=>a.localeCompare(b,'hu'));
+  const topicsOrdered=allTopics.includes("Allgemein")?["Allgemein",...allTopics.filter(t=>t!=="Allgemein")]:allTopics;
   let list=filterFull(base).sort((a,b)=>{
     const ca=a.category||"Általános", cb=b.category||"Általános";
     if(ca!==cb) return ca.localeCompare(cb,'hu');
@@ -687,17 +689,18 @@ function viewWords(){
         ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
       </div>
       <div class="field" style="margin-bottom:0">
-        <label>Kategória szintenként</label>
-        <div class="grid3" style="grid-template-columns:1fr 1fr 1fr">
-          ${["A1","A2","B1"].map(lvl=>{
-            const opts=lvlCats[lvl]||[];
-            const selected = S.filterLevel===lvl ? S.filterCat : "all";
-            return `<select data-lvlsel="${lvl}">
-              <option value="all" ${selected==='all'?'selected':''}>${lvl} – mind</option>
-              ${opts.map(c=>`<option value="${esc(c)}" ${selected===c?'selected':''}>${esc(stripLevelPrefix(c,lvl))}</option>`).join('')}
-            </select>`;
-          }).join('')}
-        </div>
+        <label>Kategória</label>
+        ${(()=>{
+          const curVal = S.filterLevel!=="all" ? "lvl:"+S.filterLevel : S.filterCat;
+          return `<select id="catUnifiedSelect">
+            <option value="all" ${curVal==='all'?'selected':''}>Mind</option>
+            <option value="lvl:A1" ${curVal==='lvl:A1'?'selected':''}>A1</option>
+            <option value="lvl:A2" ${curVal==='lvl:A2'?'selected':''}>A2</option>
+            <option value="lvl:B1" ${curVal==='lvl:B1'?'selected':''}>B1</option>
+            <option disabled>──────────</option>
+            ${topicsOrdered.map(t=>`<option value="topic:${esc(t)}" ${curVal==='topic:'+t?'selected':''}>${esc(t)}</option>`).join('')}
+          </select>`;
+        })()}
       </div>
     </div>`:''}
   </div>
@@ -1054,11 +1057,13 @@ function bindViewEvents(){
     el('#toggleWordFilters')?.addEventListener('click',()=>{S.showWordFilters=!S.showWordFilters;render();});
     el('#clearWordFilters')?.addEventListener('click',()=>{S.filterLevel="all";S.filterType="all";S.filterCat="all";render();});
     v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;S.filterCat="all";S.filterLevel="all";render();}));
-    v.querySelectorAll('[data-lvlsel]').forEach(sel=>sel.addEventListener('change',()=>{
-      S.filterLevel=sel.dataset.lvlsel;
-      S.filterCat=sel.value;
+    el('#catUnifiedSelect')?.addEventListener('change',e=>{
+      const v=e.target.value;
+      if(v==="all"){ S.filterLevel="all"; S.filterCat="all"; }
+      else if(v.startsWith("lvl:")){ S.filterLevel=v.slice(4); S.filterCat="all"; }
+      else if(v.startsWith("topic:")){ S.filterLevel="all"; S.filterCat=v; }
       render();
-    }));
+    });
     v.querySelectorAll('details.catgroup').forEach(d=>d.addEventListener('toggle',()=>{
       if(d.open) S.openCats.add(d.dataset.cat); else S.openCats.delete(d.dataset.cat);
     }));
