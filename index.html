@@ -648,18 +648,6 @@ function viewWords(){
   const totalFound=list.length;
   const summary=activeFilterSummary();
 
-  // egyszerű csoportosítás csak szint szerint (A1/A2/B1/B2/C1/C2/Egyéb) — nincs több témakör
-  const levelOrder=[...CEFR_LEVELS,"Egyéb"];
-  const groups=[];
-  const idx={};
-  list.forEach(w=>{
-    const lvl=wordLevel(w)||"Egyéb";
-    if(!(lvl in idx)){ idx[lvl]=groups.length; groups.push({cat:lvl, items:[]}); }
-    groups[idx[lvl]].items.push(w);
-  });
-  groups.sort((a,b)=>levelOrder.indexOf(a.cat)-levelOrder.indexOf(b.cat));
-  const searching = !!S.search;
-
   const typeDropdowns=[
     ["noun","Főnév"],["verb","Ige"],["adjective","Melléknév"],
     ["adverb","Határozószó"],["pronoun","Névmás"],["preposition","Elöljárószó"]
@@ -696,13 +684,8 @@ function viewWords(){
     </details>
   </div>
   <div class="card">
-    ${groups.length? groups.map(g=>{
-      const open = searching || groups.length===1 || S.openCats.has(g.cat);
-      return `<details class="catgroup" data-cat="${esc(g.cat)}" ${open?'open':''}>
-        <summary>${esc(g.cat)} <span class="tag">${g.items.length}</span></summary>
-        <div class="catgroup-body">${g.items.map(w=>wordRow(w)).join('')}</div>
-      </details>`;
-    }).join('') : `<div class="empty">Nincs találat.</div>`}
+    <div class="muted small" style="margin-bottom:8px">${totalFound} szó</div>
+    ${list.length? list.map(w=>wordRow(w)).join('') : `<div class="empty">Nincs találat.</div>`}
   </div>`;
 }
 function wordRow(w){
