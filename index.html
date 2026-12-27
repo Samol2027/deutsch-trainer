@@ -518,15 +518,21 @@ function viewHome(){
   const due = S.words.filter(w=>(w.srs?.due||0)<=Date.now()).length;
   const goal=S.meta?.dailyGoal||15, today=S.meta?.todayCount||0;
   const pct=Math.min(100,Math.round(100*today/goal));
+  const remaining=Math.max(0,goal-today);
+  const todaysDose=Math.min(due,remaining||goal);
   return `
   <div class="card">
     <div class="flex-between"><h2 style="margin:0">🔥 ${S.meta?.streak||0} napos sorozat</h2><span class="muted small">${S.words.length} szó</span></div>
     <div style="margin-top:10px" class="small muted">Mai cél: ${today} / ${goal} ismétlés</div>
     <div class="progress-bar" style="margin-top:6px"><div style="width:${pct}%"></div></div>
+    <div class="row flex-between" style="margin-top:10px">
+      <label class="small muted" for="dailyGoalInput" style="margin:0">Napi cél módosítása (szó/nap):</label>
+      <input type="number" id="dailyGoalInput" min="5" max="200" step="5" value="${goal}" style="width:76px">
+    </div>
   </div>
   <div class="card">
-    <h3>Ma esedékes: ${due} szó</h3>
-    <p class="muted small">${due? "Kezdj egy gyakorlást az esedékes szavak átismétléséhez." : "Nincs esedékes ismétlés — adhatsz hozzá új szavakat, vagy gyakorolhatsz szabadon."}</p>
+    <h3>${remaining>0 && due>0 ? `Mai adag: ${todaysDose} szó` : (due>0 ? "A mai cél teljesítve! 🎉" : "Nincs esedékes ismétlés")}</h3>
+    <p class="muted small">Összesen ${due} szó vár gyakorlásra (ez a teljes hátralék — nem kell egy nap alatt végigvenni). Egy gyakorlási kör mindig a napi céloddal megegyező adagot ad, a legrégebb óta esedékes szavakkal kezdve.</p>
     <button class="primary" id="goStudy">🎯 Gyakorlás indítása</button>
   </div>
   <div class="card">
@@ -963,6 +969,11 @@ function bindViewEvents(){
   if(S.view==="home"){
     el('#goStudy')?.addEventListener('click',()=>{S.view='study';render();});
     el('#goAdd')?.addEventListener('click',()=>{S.view='words';render();setTimeout(()=>openWordForm(),50);});
+    el('#dailyGoalInput')?.addEventListener('change',e=>{
+      let v=parseInt(e.target.value,10);
+      if(!v||v<5) v=5; if(v>200) v=200;
+      S.meta.dailyGoal=v; saveMeta(); render();
+    });
   }
   if(S.view==="words"){
     el('#addWordBtn')?.addEventListener('click',()=>openWordForm());
@@ -1058,7 +1069,7 @@ function viewStudyHome(){
     <div class="muted small">A kapcsoló bekapcsolt állapotban hangos választ kér gépelés helyett (ha a mikrofon elérhető).</div>
   </div>
   <div class="card center">
-    <div class="muted small" style="margin-bottom:8px">${pool.length} szó a kiválasztott szinten · ${due.length} esedékes</div>
+    <div class="muted small" style="margin-bottom:8px">${pool.length} szó a kiválasztott szinten · ${due.length} esedékes összesen · egy kör mérete: ${Math.max(8,Math.min(60,S.meta?.dailyGoal||15))} szó (napi cél)</div>
     <button class="primary" id="startSession" style="width:100%;padding:14px" ${pool.length?'':'disabled'}>▶️ Gyakorlás indítása</button>
     ${pool.length?'':'<div class="muted small" style="margin-top:8px">Ezen a szinten még nincs szó — válassz másik szintet, vagy adj hozzá szavakat!</div>'}
   </div>`;
@@ -1076,8 +1087,16 @@ function buildQueue(mode,count){
   const lvl=S.studyLevel||"all";
   let pool = lvl==="all" ? S.words.slice() : S.words.filter(w=>wordLevel(w)===lvl);
   if(pool.length===0) return [];
-  // prioritize due words
-  pool.sort((a,b)=>(a.srs?.due||0)-(b.srs?.due||0));
+  // prioritize due words — brand-new (never-practiced) words float to the front,
+  // newest-created first, so freshly added words are learned right away
+  // instead of being buried among already-due older words.
+  pool.sort((a,b)=>{
+    const az=a.srs?.reps||0, bz=b.srs?.reps||0;
+    if(az===0 && bz===0) return (b.createdAt||0)-(a.createdAt||0);
+    if(az===0) return -1;
+    if(bz===0) return 1;
+    return (a.srs?.due||0)-(b.srs?.due||0);
+  });
   const queue=[];
   const n=Math.min(count, Math.max(8,pool.length));
   for(let i=0;i<n;i++){
@@ -1110,7 +1129,8 @@ function buildQueue(mode,count){
 }
 function startSession(){
   const mode=S.studyMode||"combo";
-  const queue = buildQueue(mode,16);
+  const size=Math.max(8,Math.min(60,S.meta?.dailyGoal||15));
+  const queue = buildQueue(mode,size);
   if(queue.length===0) return;
   S.session={mode,queue,idx:0,correct:0,wrong:0,answered:false};
   render();
