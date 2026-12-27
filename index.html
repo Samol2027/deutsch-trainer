@@ -1533,18 +1533,83 @@ function bindSessionEvents(){
     }, ()=>{ e.currentTarget.classList.remove('live'); toast("Mikrofon nem elérhető.","warn"); });
   });
 }
+/* ---------- Mnemonika-javaslat (heurisztikus, AI nélkül is működik) ---------- */
+function bareTerm(t){ return (t||'').trim().replace(/^(der|die|das)\s+/i,''); }
+function suggestMnemonicHeuristic(w, variant){
+  const term=bareTerm(w.term);
+  const meaning=(w.meaning||'').trim();
+  const low=term.toLowerCase();
+  // 1) összetett szó szétbontása az ismert szókincs alapján (ez a legjobb, ha megtalálható)
+  if(variant!=="force-generic" && low.length>=5){
+    const known = S.words
+      .filter(x=>x.id!==w.id && x.term)
+      .map(x=>({t:bareTerm(x.term).toLowerCase(), disp:bareTerm(x.term), m:x.meaning}))
+      .filter(x=>x.t.length>=2);
+    for(let i=3;i<low.length-1;i++){
+      const left=low.slice(0,i), right=low.slice(i);
+      const lMatch = known.find(x=>x.t===left || x.t===left+'e' || x.t+'e'===left || x.t+'n'===left);
+      const rMatch = known.find(x=>x.t===right || 'e'+x.t===right || x.t===right+'e');
+      if(lMatch && rMatch){
+        return `„${w.term}” = „${lMatch.disp}” (${lMatch.m}) + „${rMatch.disp}” (${rMatch.m}) — képzeld el ezt a kettőt összekapcsolva: ${meaning}.`;
+      }
+    }
+  }
+  // 2) néhány gyakori végződés-minta (hangzásbeli ötlet) — csak ha illik
+  const endingHints=[
+    [/ung$/,'olyan mint a magyar "-ás/-és" végű szavak (pl. "Übung"~gyakorl-ÁS)'],
+    [/chen$|lein$/,'kicsinyítő képző, "kis valami"'],
+    [/ieren$/,'sokszor nemzetközi, magyarul is hasonló végű ige lehet'],
+  ];
+  const hint = endingHints.find(([re])=>re.test(low));
+  // 3) vicces, könnyen megjegyezhető kép-sablonok — determinisztikusan választva a szó alapján (nem random, mindig ugyanaz jön elő, de "Másik ötlet"-tel váltható)
+  const templates=[
+    `Mondd ki hangosan: „${term}” — figyeld meg, mire hasonlít a hangzása magyarul, és kösd össze egy képpel: ${meaning}.`,
+    `Képzelj el egy túlzó, vicces jelenetet: „${term}” hangosan kiabálja, hogy ő a(z) „${meaning}” — minél bugyutább a kép, annál jobban megragad.`,
+    `Rajzolj fejben egy képregény-kockát: „${term}” = „${meaning}”, adj hozzá egy furcsa színt vagy méretet, amit nem felejtesz el.`,
+    `Kapcsold össze egy ismerőssel vagy helyzettel: képzeld el, hogy pont most mondod ezt egy barátodnak: „${term}”, és ő értetlenül néz, mert azt hiszi mást jelent.`
+  ];
+  let idx=0; for(const ch of term+ (variant||'')) idx+=ch.charCodeAt(0);
+  const t = templates[idx%templates.length];
+  return hint ? `${t} (Tipp: a „${low.match(hint[0])[0]}” végződés ${hint[1]}.)` : t;
+}
+async function aiSuggestMnemonic(w){
+  if(!S.sample) return null;
+  try{
+    const instruction = `Egy magyar anyanyelvű némettanuló alkalmazáshoz adj egy rövid (max 2 mondatos), kreatív, magyar nyelvű mnemonikát (emlékeztető trükköt) ehhez a némethez szóhoz, szigorúan JSON-ban, más szöveg nélkül: {"mnemonic":"..."}.
+A trükk vagy hangzásbeli hasonlóságon alapuljon a magyarral, vagy szóösszetétel lebontásán (ha van benne), vagy egy vicces, vizuális képen. A szó: "${w.term}", jelentése: "${w.meaning||''}".`;
+    const result = await S.sample.json(instruction, {modelTier:"default"});
+    return result && result.mnemonic ? result.mnemonic : null;
+  }catch(e){ return null; }
+}
 function askMnemonic(word){
   const bg=document.createElement('div'); bg.className='modal-bg';
+  const initial = word.mnemonic || suggestMnemonicHeuristic(word,"v0");
   bg.innerHTML=`<div class="modal">
     <h3>⚠️ Makacs hiba: ${esc(word.term)}</h3>
-    <p class="small muted">Ezt a szót többször is elrontottad. Adj hozzá egy saját emlékeztetőt (mnemonikát) vagy extra kontextust, ami segít megjegyezni!</p>
-    <textarea id="mnemoInput" placeholder="pl. »der Tisch« – gondolj egy asztalra, amin térkép (Tisch~Tér-kép) van...">${esc(word.mnemonic||'')}</textarea>
+    <p class="small muted">Ezt a szót többször is elrontottad. Az app alább már fel is ajánl egy emlékeztetőt (mnemonikát) — ha nem tetszik, kérhetsz másikat, vagy írd át szabadon!</p>
+    <textarea id="mnemoInput" placeholder="pl. »der Tisch« – gondolj egy TISZTA asztalra...">${esc(initial)}</textarea>
+    <div class="row" style="margin-top:8px">
+      <button class="sm" id="mnemoRegen">🔄 Másik ötlet</button>
+      ${S.sample?`<button class="sm" id="mnemoAi">✨ AI-javaslat</button>`:''}
+    </div>
     <div class="row" style="justify-content:flex-end;margin-top:10px">
       <button class="ghost" id="mnemoSkip">Később</button>
       <button class="primary" id="mnemoSave">Mentés</button>
     </div>
   </div>`;
   document.body.appendChild(bg);
+  let variantN=0;
+  bg.querySelector('#mnemoRegen').onclick=()=>{
+    variantN++;
+    bg.querySelector('#mnemoInput').value = suggestMnemonicHeuristic(word,"v"+variantN);
+  };
+  bg.querySelector('#mnemoAi')?.addEventListener('click',async (e)=>{
+    e.currentTarget.disabled=true; e.currentTarget.textContent="⏳ Kérés...";
+    const sug = await aiSuggestMnemonic(word);
+    e.currentTarget.disabled=false; e.currentTarget.textContent="✨ AI-javaslat";
+    if(sug) bg.querySelector('#mnemoInput').value = sug;
+    else toast("Az AI-javaslat itt nem elérhető — a beépített javaslatot használd.","warn");
+  });
   bg.querySelector('#mnemoSkip').onclick=()=>bg.remove();
   bg.querySelector('#mnemoSave').onclick=async ()=>{
     word.mnemonic=bg.querySelector('#mnemoInput').value.trim();
