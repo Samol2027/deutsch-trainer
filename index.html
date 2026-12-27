@@ -665,6 +665,12 @@ function viewWords(){
     <input type="text" id="searchBox" placeholder="Keresés (németül vagy magyarul)..." value="${esc(S.search)}">
   </div>
   <div class="card">
+    <label>Szavak</label>
+    <select id="szavakMenu" style="margin-bottom:0">
+      <option value="all">Szavak</option>
+    </select>
+  </div>
+  <div class="card">
     <select id="levelFilterSelect" style="margin-bottom:10px">
       ${levelsPresent().map(l=>`<option value="${l}" ${S.filterLevel===l?'selected':''}>${l}</option>`).join('')}
       <option value="all" ${S.filterLevel==='all'?'selected':''}>Összes szó (${S.words.length})</option>
