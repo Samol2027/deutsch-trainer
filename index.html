@@ -625,15 +625,9 @@ function filterBase(){
     return true;
   });
 }
-function categoryTopic(cat){ return (cat||'').replace(/^(A1|A2|B1)\s*·\s*/, ''); }
 function filterFull(base){
   return base.filter(w=>{
-    if(S.filterCat!=="all"){
-      if(S.filterCat.startsWith('topic:')){
-        if(categoryTopic(w.category||"Általános")!==S.filterCat.slice(6)) return false;
-      } else if((w.category||"Általános")!==S.filterCat) return false;
-    }
-    if(S.search && !(w.term+' '+w.meaning+' '+(w.category||'')).toLowerCase().includes(S.search.toLowerCase())) return false;
+    if(S.search && !(w.term+' '+w.meaning).toLowerCase().includes(S.search.toLowerCase())) return false;
     return true;
   });
 }
@@ -641,42 +635,30 @@ function activeFilterSummary(){
   const parts=[];
   if(S.filterLevel!=="all") parts.push(S.filterLevel);
   if(S.filterType!=="all") parts.push(TYPE_LABELS[S.filterType]);
-  if(S.filterCat!=="all") parts.push(S.filterCat.startsWith('topic:')?S.filterCat.slice(6):(S.filterCat.includes(' · ')?S.filterCat.split(' · ').slice(1).join(' · '):S.filterCat));
   return parts;
-}
-function stripLevelPrefix(cat,lvl){
-  const p=lvl+' · ';
-  return cat.startsWith(p) ? cat.slice(p.length) : cat;
 }
 function viewWords(){
   let base=filterBase();
-  const cats=["all",...new Set(base.map(w=>w.category||"Általános"))].sort((a,b)=>a==="all"?-1:b==="all"?1:a.localeCompare(b,'hu'));
-  S._lastCatsForWords=cats;
-  const byType = S.filterType==="all" ? S.words : S.words.filter(w=>w.type===S.filterType);
-  const allTopics=[...new Set(byType.map(w=>categoryTopic(w.category||"Általános")))].sort((a,b)=>a.localeCompare(b,'hu'));
-  const topicsOrdered=allTopics.includes("Allgemein")?["Allgemein",...allTopics.filter(t=>t!=="Allgemein")]:allTopics;
-  let list=filterFull(base).sort((a,b)=>{
-    const ca=a.category||"Általános", cb=b.category||"Általános";
-    if(ca!==cb) return ca.localeCompare(cb,'hu');
-    return (a.term||"").localeCompare(b.term||"",'hu');
-  });
+  let list=filterFull(base).sort((a,b)=>(a.term||"").localeCompare(b.term||"",'hu'));
   const totalFound=list.length;
   const summary=activeFilterSummary();
 
-  // csoportosítás kategóriánként
+  // egyszerű csoportosítás csak szint szerint (A1/A2/B1/Egyéb) — nincs több témakör
+  const levelOrder=["A1","A2","B1","Egyéb"];
   const groups=[];
   const idx={};
   list.forEach(w=>{
-    const c=w.category||"Általános";
-    if(!(c in idx)){ idx[c]=groups.length; groups.push({cat:c, items:[]}); }
-    groups[idx[c]].items.push(w);
+    const lvl=wordLevel(w)||"Egyéb";
+    if(!(lvl in idx)){ idx[lvl]=groups.length; groups.push({cat:lvl, items:[]}); }
+    groups[idx[lvl]].items.push(w);
   });
+  groups.sort((a,b)=>levelOrder.indexOf(a.cat)-levelOrder.indexOf(b.cat));
   const searching = !!S.search;
 
   return `
   <div class="card">
     <div class="searchwrap">
-      <input type="text" id="searchBox" placeholder="Keresés (szó, jelentés, kategória)..." value="${esc(S.search)}">
+      <input type="text" id="searchBox" placeholder="Keresés (szó, jelentés)..." value="${esc(S.search)}">
       <button class="search-filter-btn ${S.showWordFilters?'active':''}" id="toggleWordFilters" title="Szűrők">⚙️${summary.length?'<span class="badge-dot"></span>':''}</button>
     </div>
     ${summary.length?`<div class="row flex-between" style="margin-top:8px">
@@ -686,28 +668,17 @@ function viewWords(){
     ${S.showWordFilters?`
     <div class="filterdd">
       <div class="row" style="margin-bottom:10px">
-        ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
+        ${["all","A1","A2","B1"].map(l=>`<span class="pill ${S.filterLevel===l?'active':''}" data-flvl="${l}">${l==="all"?"Minden szint":l}</span>`).join('')}
       </div>
-      <div class="field" style="margin-bottom:0">
-        <label>Kategória</label>
-        ${(()=>{
-          const curVal = S.filterLevel!=="all" ? "lvl:"+S.filterLevel : S.filterCat;
-          return `<select id="catUnifiedSelect">
-            <option value="all" ${curVal==='all'?'selected':''}>Mind</option>
-            <option value="lvl:A1" ${curVal==='lvl:A1'?'selected':''}>A1</option>
-            <option value="lvl:A2" ${curVal==='lvl:A2'?'selected':''}>A2</option>
-            <option value="lvl:B1" ${curVal==='lvl:B1'?'selected':''}>B1</option>
-            <option disabled>──────────</option>
-            ${topicsOrdered.map(t=>`<option value="topic:${esc(t)}" ${curVal==='topic:'+t?'selected':''}>${esc(t)}</option>`).join('')}
-          </select>`;
-        })()}
+      <div class="row" style="margin-bottom:0">
+        ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
       </div>
     </div>`:''}
   </div>
   <div class="card">
-    <div class="muted small" style="margin-bottom:6px">${totalFound} szó · ${groups.length} kategória</div>
+    <div class="muted small" style="margin-bottom:6px">${totalFound} szó</div>
     ${groups.length? groups.map(g=>{
-      const open = searching || S.openCats.has(g.cat);
+      const open = searching || groups.length===1 || S.openCats.has(g.cat);
       return `<details class="catgroup" data-cat="${esc(g.cat)}" ${open?'open':''}>
         <summary>${esc(g.cat)} <span class="tag">${g.items.length}</span></summary>
         <div class="catgroup-body">${g.items.map(w=>wordRow(w)).join('')}</div>
@@ -1055,15 +1026,9 @@ function bindViewEvents(){
   if(S.view==="words"){
     el('#searchBox')?.addEventListener('input',e=>{S.search=e.target.value;render();});
     el('#toggleWordFilters')?.addEventListener('click',()=>{S.showWordFilters=!S.showWordFilters;render();});
-    el('#clearWordFilters')?.addEventListener('click',()=>{S.filterLevel="all";S.filterType="all";S.filterCat="all";render();});
-    v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;S.filterCat="all";S.filterLevel="all";render();}));
-    el('#catUnifiedSelect')?.addEventListener('change',e=>{
-      const v=e.target.value;
-      if(v==="all"){ S.filterLevel="all"; S.filterCat="all"; }
-      else if(v.startsWith("lvl:")){ S.filterLevel=v.slice(4); S.filterCat="all"; }
-      else if(v.startsWith("topic:")){ S.filterLevel="all"; S.filterCat=v; }
-      render();
-    });
+    el('#clearWordFilters')?.addEventListener('click',()=>{S.filterLevel="all";S.filterType="all";render();});
+    v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;render();}));
+    v.querySelectorAll('[data-flvl]').forEach(p=>p.addEventListener('click',()=>{S.filterLevel=p.dataset.flvl;render();}));
     v.querySelectorAll('details.catgroup').forEach(d=>d.addEventListener('toggle',()=>{
       if(d.open) S.openCats.add(d.dataset.cat); else S.openCats.delete(d.dataset.cat);
     }));
