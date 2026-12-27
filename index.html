@@ -662,20 +662,7 @@ function viewWords(){
 
   return `
   <div class="card">
-    <div class="searchwrap">
-      <input type="text" id="searchBox" placeholder="Keresés (szó, jelentés)..." value="${esc(S.search)}">
-      <button class="search-filter-btn ${S.showWordFilters?'active':''}" id="toggleWordFilters" title="Szűrők">⚙️${summary.length?'<span class="badge-dot"></span>':''}</button>
-    </div>
-    ${summary.length?`<div class="row flex-between" style="margin-top:8px">
-      <span class="tag">${esc(summary.join(' · '))}</span>
-      <button class="sm ghost" id="clearWordFilters">✕ Törlés</button>
-    </div>`:''}
-    ${S.showWordFilters?`
-    <div class="filterdd">
-      <div class="row" style="margin-bottom:0">
-        ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
-      </div>
-    </div>`:''}
+    <input type="text" id="searchBox" placeholder="Keresés (németül vagy magyarul)..." value="${esc(S.search)}">
   </div>
   <div class="card">
     <select id="levelFilterSelect" style="margin-bottom:10px">
