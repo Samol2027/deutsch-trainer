@@ -613,10 +613,15 @@ function viewHome(){
 }
 
 /* ---------- WORDS ---------- */
+const CEFR_LEVELS=["A1","A2","B1","B2","C1","C2"]; // a B2/C1/C2 szavak később bármikor hozzáadhatók, a UI automatikusan felveszi őket
 function wordLevel(w){
   const c=w.category||"";
-  const m=c.match(/^(A1|A2|B1)\b/);
+  const m=c.match(/^(A1|A2|B1|B2|C1|C2)\b/);
   return m?m[1]:null;
+}
+function levelsPresent(){
+  const set=new Set(S.words.map(w=>wordLevel(w)).filter(Boolean));
+  return CEFR_LEVELS.filter(l=>set.has(l));
 }
 function filterBase(){
   return S.words.filter(w=>{
@@ -643,8 +648,8 @@ function viewWords(){
   const totalFound=list.length;
   const summary=activeFilterSummary();
 
-  // egyszerű csoportosítás csak szint szerint (A1/A2/B1/Egyéb) — nincs több témakör
-  const levelOrder=["A1","A2","B1","Egyéb"];
+  // egyszerű csoportosítás csak szint szerint (A1/A2/B1/B2/C1/C2/Egyéb) — nincs több témakör
+  const levelOrder=[...CEFR_LEVELS,"Egyéb"];
   const groups=[];
   const idx={};
   list.forEach(w=>{
@@ -667,8 +672,12 @@ function viewWords(){
     </div>`:''}
     ${S.showWordFilters?`
     <div class="filterdd">
-      <div class="row" style="margin-bottom:10px">
-        ${["all","A1","A2","B1"].map(l=>`<span class="pill ${S.filterLevel===l?'active':''}" data-flvl="${l}">${l==="all"?"Minden szint":l}</span>`).join('')}
+      <div class="field" style="margin-bottom:10px">
+        <label>Szint</label>
+        <select id="levelFilterSelect">
+          ${levelsPresent().map(l=>`<option value="${l}" ${S.filterLevel===l?'selected':''}>${l}</option>`).join('')}
+          <option value="all" ${S.filterLevel==='all'?'selected':''}>Összes szó (${S.words.length})</option>
+        </select>
       </div>
       <div class="row" style="margin-bottom:0">
         ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
@@ -721,7 +730,7 @@ function viewCards(){
   }
   const filterPillsHtml = `
     <div class="row" style="margin-top:10px;margin-bottom:6px">
-      ${["all","A1","A2","B1"].map(l=>`<span class="pill ${S.filterLevel===l?'active':''}" data-flvl="${l}">${l==="all"?"Minden szint":l}</span>`).join('')}
+      ${["all",...levelsPresent()].map(l=>`<span class="pill ${S.filterLevel===l?'active':''}" data-flvl="${l}">${l==="all"?"Minden szint":l}</span>`).join('')}
     </div>
     <div class="row">
       ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
@@ -1028,7 +1037,7 @@ function bindViewEvents(){
     el('#toggleWordFilters')?.addEventListener('click',()=>{S.showWordFilters=!S.showWordFilters;render();});
     el('#clearWordFilters')?.addEventListener('click',()=>{S.filterLevel="all";S.filterType="all";render();});
     v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;render();}));
-    v.querySelectorAll('[data-flvl]').forEach(p=>p.addEventListener('click',()=>{S.filterLevel=p.dataset.flvl;render();}));
+    el('#levelFilterSelect')?.addEventListener('change',e=>{S.filterLevel=e.target.value;render();});
     v.querySelectorAll('details.catgroup').forEach(d=>d.addEventListener('toggle',()=>{
       if(d.open) S.openCats.add(d.dataset.cat); else S.openCats.delete(d.dataset.cat);
     }));
@@ -1086,7 +1095,7 @@ function viewStudyHome(){
   <div class="card">
     <h3>Szint</h3>
     <div class="row">
-      ${["all","A1","A2","B1"].map(l=>`<span class="pill ${S.studyLevel===l?'active':''}" data-slvl="${l}">${l==="all"?"Minden szint":l}</span>`).join('')}
+      ${["all",...levelsPresent()].map(l=>`<span class="pill ${S.studyLevel===l?'active':''}" data-slvl="${l}">${l==="all"?"Minden szint":l}</span>`).join('')}
     </div>
   </div>
   <div class="card">
@@ -1611,13 +1620,15 @@ function viewStats(){
   S.words.forEach(w=>{ modes.forEach(m=>{ const s=w.modeStats?.[m]; if(s){ sums[m].c+=s.c; sums[m].w+=s.w; } }); });
   const leeches=S.words.filter(isLeech);
   const labelHu={meaning:"Jelentés",artikel:"Névelő",plural:"Többes szám",rektion:"Vonzat",komparativ:"Fokozás",sentence:"Mondatalkotás",speaking:"Beszéd",minimal:"Minimálpár"};
-  const levelCounts={A1:0,A2:0,B1:0,egyéb:0};
+  const levelCounts={egyéb:0};
+  CEFR_LEVELS.forEach(l=>levelCounts[l]=0);
   S.words.forEach(w=>{ const l=wordLevel(w); levelCounts[l||'egyéb']=(levelCounts[l||'egyéb']||0)+1; });
+  const lvlsShown=[...levelsPresent(),'egyéb'];
   return `
   <div class="card">
     <h2>📊 Áttekintés</h2>
     <div class="statrow"><span>Szavak száma</span><b>${total}</b></div>
-    <div class="statrow"><span>A1 / A2 / B1 / egyéb</span><b>${levelCounts.A1} / ${levelCounts.A2} / ${levelCounts.B1} / ${levelCounts['egyéb']}</b></div>
+    <div class="statrow"><span>${lvlsShown.join(' / ')}</span><b>${lvlsShown.map(l=>levelCounts[l]).join(' / ')}</b></div>
     <div class="statrow"><span>Összes ismétlés</span><b>${S.meta?.totalReviews||0}</b></div>
     <div class="statrow"><span>Sorozat (streak)</span><b>${S.meta?.streak||0} nap</b></div>
     <div class="statrow"><span>Makacs hibák (leech)</span><b>${leeches.length}</b></div>
