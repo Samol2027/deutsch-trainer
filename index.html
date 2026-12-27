@@ -660,21 +660,36 @@ function viewWords(){
   groups.sort((a,b)=>levelOrder.indexOf(a.cat)-levelOrder.indexOf(b.cat));
   const searching = !!S.search;
 
+  const typeDropdowns=[
+    ["noun","Főnév"],["verb","Ige"],["adjective","Melléknév"],
+    ["adverb","Határozószó"],["pronoun","Névmás"],["preposition","Elöljárószó"]
+  ];
+  const typeCounts={};
+  typeDropdowns.forEach(([k])=>{ typeCounts[k]=S.words.filter(w=>w.type===k).length; });
+
   return `
   <div class="card">
     <input type="text" id="searchBox" placeholder="Keresés (németül vagy magyarul)..." value="${esc(S.search)}">
   </div>
   <div class="card">
     <label>Szavak</label>
-    <select id="szavakMenu" style="margin-bottom:0">
-      <option value="all">Szavak</option>
-    </select>
-  </div>
-  <div class="card">
-    <select id="levelFilterSelect" style="margin-bottom:10px">
+    <select id="levelFilterSelect" style="margin-bottom:0">
       ${levelsPresent().map(l=>`<option value="${l}" ${S.filterLevel===l?'selected':''}>${l}</option>`).join('')}
       <option value="all" ${S.filterLevel==='all'?'selected':''}>Összes szó (${S.words.length})</option>
     </select>
+  </div>
+  <div class="card">
+    <div class="grid3">
+      ${typeDropdowns.map(([k,label])=>`
+        <div class="field" style="margin-bottom:0">
+          <select data-typesel="${k}">
+            <option value="" ${S.filterType!==k?'selected':''}>${label} — nincs kiválasztva</option>
+            <option value="${k}" ${S.filterType===k?'selected':''}>${label} (${typeCounts[k]})</option>
+          </select>
+        </div>`).join('')}
+    </div>
+  </div>
+  <div class="card">
     ${groups.length? groups.map(g=>{
       const open = searching || groups.length===1 || S.openCats.has(g.cat);
       return `<details class="catgroup" data-cat="${esc(g.cat)}" ${open?'open':''}>
@@ -1026,7 +1041,12 @@ function bindViewEvents(){
     el('#toggleWordFilters')?.addEventListener('click',()=>{S.showWordFilters=!S.showWordFilters;render();});
     el('#clearWordFilters')?.addEventListener('click',()=>{S.filterLevel="all";S.filterType="all";render();});
     v.querySelectorAll('[data-ft]').forEach(p=>p.addEventListener('click',()=>{S.filterType=p.dataset.ft;render();}));
-    el('#levelFilterSelect')?.addEventListener('change',e=>{S.filterLevel=e.target.value;render();});
+    el('#levelFilterSelect')?.addEventListener('change',e=>{S.filterLevel=e.target.value;S.filterType="all";render();});
+    v.querySelectorAll('[data-typesel]').forEach(sel=>sel.addEventListener('change',e=>{
+      S.filterType = e.target.value || "all";
+      S.filterLevel="all";
+      render();
+    }));
     v.querySelectorAll('details.catgroup').forEach(d=>d.addEventListener('toggle',()=>{
       if(d.open) S.openCats.add(d.dataset.cat); else S.openCats.delete(d.dataset.cat);
     }));
