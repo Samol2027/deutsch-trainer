@@ -1,4 +1,4 @@
-const CACHE = "deutsch-trainer-v2";
+const CACHE = "deutsch-trainer-v3";
 const CORE = ["./", "./index.html", "./icon.png", "./icon.svg", "./manifest.json", "./words-seed.json"];
 
 self.addEventListener("install", (e) => {
@@ -18,7 +18,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: "no-store" })
       .then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(()=>{});
