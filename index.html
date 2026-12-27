@@ -672,20 +672,16 @@ function viewWords(){
     </div>`:''}
     ${S.showWordFilters?`
     <div class="filterdd">
-      <div class="field" style="margin-bottom:10px">
-        <label>Szint</label>
-        <select id="levelFilterSelect">
-          ${levelsPresent().map(l=>`<option value="${l}" ${S.filterLevel===l?'selected':''}>${l}</option>`).join('')}
-          <option value="all" ${S.filterLevel==='all'?'selected':''}>Összes szó (${S.words.length})</option>
-        </select>
-      </div>
       <div class="row" style="margin-bottom:0">
         ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
       </div>
     </div>`:''}
   </div>
   <div class="card">
-    <div class="muted small" style="margin-bottom:6px">${totalFound} szó</div>
+    <select id="levelFilterSelect" style="margin-bottom:10px">
+      ${levelsPresent().map(l=>`<option value="${l}" ${S.filterLevel===l?'selected':''}>${l}</option>`).join('')}
+      <option value="all" ${S.filterLevel==='all'?'selected':''}>Összes szó (${S.words.length})</option>
+    </select>
     ${groups.length? groups.map(g=>{
       const open = searching || groups.length===1 || S.openCats.has(g.cat);
       return `<details class="catgroup" data-cat="${esc(g.cat)}" ${open?'open':''}>
