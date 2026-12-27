@@ -682,10 +682,6 @@ function viewWords(){
         </div>
       </div>
     </details>
-  </div>
-  <div class="card">
-    <div class="muted small" style="margin-bottom:8px">${totalFound} szó</div>
-    ${list.length? list.map(w=>wordRow(w)).join('') : `<div class="empty">Nincs találat.</div>`}
   </div>`;
 }
 function wordRow(w){
