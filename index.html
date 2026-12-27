@@ -667,27 +667,33 @@ function viewWords(){
   const typeCounts={};
   typeDropdowns.forEach(([k])=>{ typeCounts[k]=S.words.filter(w=>w.type===k).length; });
 
+  const filtersActive = S.filterLevel!=="all" || S.filterType!=="all";
   return `
   <div class="card">
     <input type="text" id="searchBox" placeholder="Keresés (németül vagy magyarul)..." value="${esc(S.search)}">
   </div>
   <div class="card">
-    <label>Szavak</label>
-    <select id="levelFilterSelect" style="margin-bottom:0">
-      ${levelsPresent().map(l=>`<option value="${l}" ${S.filterLevel===l?'selected':''}>${l}</option>`).join('')}
-      <option value="all" ${S.filterLevel==='all'?'selected':''}>Összes szó (${S.words.length})</option>
-    </select>
-  </div>
-  <div class="card">
-    <div class="grid3">
-      ${typeDropdowns.map(([k,label])=>`
-        <div class="field" style="margin-bottom:0">
-          <select data-typesel="${k}">
-            <option value="" ${S.filterType!==k?'selected':''}>${label} — nincs kiválasztva</option>
-            <option value="${k}" ${S.filterType===k?'selected':''}>${label} (${typeCounts[k]})</option>
+    <details class="catgroup filtergroup" id="wordFiltersDetails" ${filtersActive?'open':''}>
+      <summary>🔽 Szűrők ${filtersActive?`<span class="tag">${S.filterLevel!=="all"?S.filterLevel:TYPE_LABELS[S.filterType]||''}</span>`:''}</summary>
+      <div class="catgroup-body">
+        <div class="field">
+          <label>Szavak</label>
+          <select id="levelFilterSelect" style="margin-bottom:0">
+            ${levelsPresent().map(l=>`<option value="${l}" ${S.filterLevel===l?'selected':''}>${l}</option>`).join('')}
+            <option value="all" ${S.filterLevel==='all'?'selected':''}>Összes szó (${S.words.length})</option>
           </select>
-        </div>`).join('')}
-    </div>
+        </div>
+        <div class="grid3" style="margin-top:10px">
+          ${typeDropdowns.map(([k,label])=>`
+            <div class="field" style="margin-bottom:0">
+              <select data-typesel="${k}">
+                <option value="" ${S.filterType!==k?'selected':''}>${label} — nincs kiválasztva</option>
+                <option value="${k}" ${S.filterType===k?'selected':''}>${label} (${typeCounts[k]})</option>
+              </select>
+            </div>`).join('')}
+        </div>
+      </div>
+    </details>
   </div>
   <div class="card">
     ${groups.length? groups.map(g=>{
@@ -1047,7 +1053,7 @@ function bindViewEvents(){
       S.filterLevel="all";
       render();
     }));
-    v.querySelectorAll('details.catgroup').forEach(d=>d.addEventListener('toggle',()=>{
+    v.querySelectorAll('details.catgroup:not(.filtergroup)').forEach(d=>d.addEventListener('toggle',()=>{
       if(d.open) S.openCats.add(d.dataset.cat); else S.openCats.delete(d.dataset.cat);
     }));
     v.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>{
