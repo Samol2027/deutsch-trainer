@@ -85,6 +85,14 @@ nav.tabs .ico{font-size:1.25rem;display:block;}
 .weekchart .wcval{font-size:.66rem;color:var(--muted);margin-bottom:2px;}
 .leech-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);gap:8px;}
 .leech-row:last-child{border-bottom:none;}
+.searchwrap{position:relative;}
+.searchwrap input{width:100%;padding-right:44px;}
+.search-filter-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:32px;height:32px;
+  border-radius:8px;background:var(--panel2);border:1px solid var(--border);display:flex;align-items:center;
+  justify-content:center;font-size:.95rem;padding:0;color:var(--text);}
+.search-filter-btn.active{background:var(--accent);color:#fff;border-color:transparent;}
+.search-filter-btn .badge-dot{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--bad);border:1px solid var(--panel);}
+.filterdd{position:relative;margin-top:12px;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px;}
 .toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#20242f;border:1px solid var(--border);
   padding:10px 18px;border-radius:12px;z-index:200;box-shadow:var(--shadow);font-size:.9rem;max-width:90%;}
 .toast.ok{border-color:var(--ok);color:var(--ok);}
@@ -665,28 +673,31 @@ function viewWords(){
 
   return `
   <div class="card">
-    <div class="row" style="margin-bottom:8px">
-      <input type="text" id="searchBox" placeholder="Keresés (szó, jelentés, kategória)..." value="${esc(S.search)}" class="grow">
+    <div class="searchwrap">
+      <input type="text" id="searchBox" placeholder="Keresés (szó, jelentés, kategória)..." value="${esc(S.search)}">
+      <button class="search-filter-btn ${S.showWordFilters?'active':''}" id="toggleWordFilters" title="Szűrők">⚙️${summary.length?'<span class="badge-dot"></span>':''}</button>
     </div>
-    <div class="row flex-between">
-      <button class="sm" id="toggleWordFilters">⚙️ Szűrők ${S.showWordFilters?'▲':'▼'} ${summary.length?`<span class="tag">${esc(summary.join(' · '))}</span>`:''}</button>
-      ${summary.length?`<button class="sm ghost" id="clearWordFilters">✕ Törlés</button>`:''}
-    </div>
+    ${summary.length?`<div class="row flex-between" style="margin-top:8px">
+      <span class="tag">${esc(summary.join(' · '))}</span>
+      <button class="sm ghost" id="clearWordFilters">✕ Törlés</button>
+    </div>`:''}
     ${S.showWordFilters?`
-    <div class="row" style="margin-top:10px;margin-bottom:10px">
-      ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
-    </div>
-    <div class="field" style="margin-bottom:0">
-      <label>Kategória szintenként</label>
-      <div class="grid3" style="grid-template-columns:1fr 1fr 1fr">
-        ${["A1","A2","B1"].map(lvl=>{
-          const opts=lvlCats[lvl]||[];
-          const selected = S.filterLevel===lvl ? S.filterCat : "all";
-          return `<select data-lvlsel="${lvl}">
-            <option value="all" ${selected==='all'?'selected':''}>${lvl} – mind</option>
-            ${opts.map(c=>`<option value="${esc(c)}" ${selected===c?'selected':''}>${esc(stripLevelPrefix(c,lvl))}</option>`).join('')}
-          </select>`;
-        }).join('')}
+    <div class="filterdd">
+      <div class="row" style="margin-bottom:10px">
+        ${["all",...Object.keys(TYPE_LABELS)].map(t=>`<span class="pill ${S.filterType===t?'active':''}" data-ft="${t}">${t==="all"?"Mind":TYPE_LABELS[t]}</span>`).join('')}
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label>Kategória szintenként</label>
+        <div class="grid3" style="grid-template-columns:1fr 1fr 1fr">
+          ${["A1","A2","B1"].map(lvl=>{
+            const opts=lvlCats[lvl]||[];
+            const selected = S.filterLevel===lvl ? S.filterCat : "all";
+            return `<select data-lvlsel="${lvl}">
+              <option value="all" ${selected==='all'?'selected':''}>${lvl} – mind</option>
+              ${opts.map(c=>`<option value="${esc(c)}" ${selected===c?'selected':''}>${esc(stripLevelPrefix(c,lvl))}</option>`).join('')}
+            </select>`;
+          }).join('')}
+        </div>
       </div>
     </div>`:''}
   </div>
